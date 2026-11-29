@@ -160,7 +160,7 @@ function speakBrowser(text, onended, token) {
     return;
   }
   const u = new SpeechSynthesisUtterance(text);
-  u.lang = lang === "en" ? "en-US" : "te-IN";
+  u.lang = lang === "en" ? "en-IN" : "te-IN";
   u.rate = 0.95;
   const v = bestVoice();
   if (v) u.voice = v;
@@ -618,7 +618,7 @@ function startListening(manual, autoStart = false) {
   activeRecognition = rec;
   let receivedResult = false;
   let recognitionError = null;
-  rec.lang = lang === "en" ? "en-US" : "te-IN";
+  rec.lang = lang === "en" ? "en-IN" : "te-IN";
   rec.interimResults = false;
   rec.maxAlternatives = 1;
   setMicListening(true);
