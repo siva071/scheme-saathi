@@ -86,6 +86,8 @@ const T = {
   demoTallikiText: { te: "ప్రదర్శన: నాకు తల్లికి వందనం వస్తుందా?", en: "Demo: Am I eligible for Talliki Vandanam?" },
   demoAnnadataText: { te: "ప్రదర్శన: నాకు అన్నదాత సుఖీభవ వస్తుందా?", en: "Demo: Am I eligible for Annadata Sukhibhava?" },
   retryCount: { te: "సంఖ్య చెప్పండి — ఒకటి, రెండు, మూడు… లేదా అవును / కాదు అని చెప్పండి.", en: "Say a number — one, two, three… or say yes / no." },
+  greeting: { te: "నమస్తే! మీకు ఏ పథకం గురించి తెలుసుకోవాలి? చెప్పండి.", en: "Hello! Which scheme would you like to know about? Please tell me." },
+  tapToStart: { te: "ప్రారంభించడానికి మైక్రోఫోన్ బటన్‌ను ఒకసారి నొక్కండి", en: "Tap the microphone button once to start" },
   retryYesNo: { te: "అర్థం కాలేదు. అవును లేదా కాదు అని చెప్పండి.", en: "I did not understand. Say yes or no." },
   helpUnknown: { te: "ఆ పథకం గురించి నాకు సమాచారం లేదు. తల్లికి వందనం, అన్నదాత సుఖీభవ, ఎన్‌టీఆర్ భరోసా, దీపం 2.0, స్త్రీ శక్తి — వీటిలో ఏదైనా అడగండి.", en: "I do not have information about that scheme. Ask about Talliki Vandanam, Annadata Sukhibhava, NTR Bharosa, Deepam 2.0, Stree Shakti — any of these." },
   grvAsk: { te: "మీ ఫిర్యాదు చెప్పండి. మైక్రోఫోన్ బటన్‌ను నొక్కి మాట్లాడండి లేదా కింద రాయండి.", en: "Please tell me your complaint. Press the microphone button and speak, or type it below." },
@@ -567,6 +569,16 @@ function cancelRecognition() {
 }
 
 function handleListenFailure(error) {
+  if (autoStartPending) {
+    // The on-load auto-start was blocked (mic permission not granted yet).
+    // Never pretend to be listening: show the tap-to-start prompt instead.
+    autoStartPending = false;
+    autoListenEnabled = false;
+    setStatus(t("tapToStart"));
+    micBtn.classList.add("attention");
+    return;
+  }
+
   if (error === "not-allowed" || error === "service-not-allowed" || error === "security") {
     autoListenEnabled = false;
     setStatus(t("micDenied"));
@@ -587,17 +599,21 @@ function handleListenFailure(error) {
   showAnswer(retry);
 }
 
-// Listen once in the selected language. Automatic starts happen only after
-// the user has successfully started recognition from a mic-button click
-// at least once.
-function startListening(manual) {
+// Listen once in the selected language. Automatic starts happen after the
+// user has successfully started recognition from a mic-button click
+// at least once — or after a successful on-load auto-start (see tryAutoStart).
+function startListening(manual, autoStart = false) {
   if (!SpeechRecognition) {
     setStatus(t("noSpeechRecognition"));
     return;
   }
   if (activeRecognition) return;
 
-  if (manual) cancelSpeech();
+  if (manual) {
+    cancelSpeech();
+    autoStartPending = false;
+    micBtn.classList.remove("attention");
+  }
   const rec = new SpeechRecognition();
   activeRecognition = rec;
   let receivedResult = false;
@@ -608,9 +624,10 @@ function startListening(manual) {
   setMicListening(true);
   setStatus(t("listening"));
   rec.onstart = () => {
-    if (manual) {
+    if (manual || autoStart) {
       autoListenEnabled = true;
       listenFailures = 0;
+      autoStartPending = false;
     }
   };
   rec.onresult = (event) => {
@@ -642,6 +659,30 @@ function startListening(manual) {
 
 function listenOnce() {
   startListening(true);
+}
+
+// ---- Auto-start on open ----
+// On load the app greets the user and asks which scheme they want to know
+// about, then tries to start listening by itself — no tap. If the browser
+// blocks the mic (permission not granted yet), the greeting's end triggers
+// the tap-to-start prompt instead of a fake "listening" state (see
+// handleListenFailure); one tap on the mic button then starts hands-free
+// mode. Runs once per page load.
+let autoStartDone = false;
+let autoStartPending = false;
+
+function tryAutoStart() {
+  if (autoStartDone) return;
+  autoStartDone = true;
+  autoStartPending = true;
+  startListening(false, true);
+}
+
+function greetOnLoad() {
+  const text = t("greeting");
+  setStatus(text);
+  answerEl.textContent = text;
+  speak(text, tryAutoStart);
 }
 
 // ---- Language toggle ----
@@ -741,3 +782,4 @@ applyLang();
 populateGrievanceSchemes();
 renderGrievances();
 renderSchemes();
+greetOnLoad();
