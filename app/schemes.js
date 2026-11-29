@@ -104,11 +104,11 @@ const NOT_LAUNCHED = [
 
 function findScheme(text) {
   const t = (text || "").toLowerCase();
-  for (const s of SCHEMES) {
-    if (s.keywords.some((k) => t.includes(k.toLowerCase()))) return { type: "scheme", scheme: s };
-  }
   for (const s of NOT_LAUNCHED) {
     if (s.keywords.some((k) => t.includes(k.toLowerCase()))) return { type: "not-launched", scheme: s };
+  }
+  for (const s of SCHEMES) {
+    if (s.keywords.some((k) => t.includes(k.toLowerCase()))) return { type: "scheme", scheme: s };
   }
   return null;
 }
