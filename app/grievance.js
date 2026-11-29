@@ -26,7 +26,7 @@ function addGrievance(g) {
   const item = {
     id: "G-" + Date.now().toString(36).toUpperCase(),
     date: new Date().toISOString().slice(0, 10),
-    status: "పెండింగ్‌లో ఉంది",
+    status: g.status || "పెండింగ్‌లో ఉంది",
     schemeId: g.schemeId || "other",
     scheme: g.scheme || "ఇతర పథకం",
     text: g.text || "",

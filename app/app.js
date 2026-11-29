@@ -1,6 +1,9 @@
-// Scheme Saathi — voice-first flow.
-// Mic in (Telugu) -> match a scheme -> ask eligibility questions -> speak the answer.
+// Scheme Saathi — voice-first flow, in Telugu and English.
+// Mic in -> match a scheme -> ask eligibility questions -> speak the answer.
 // Grievance mode: speak a complaint -> read it back -> confirm -> save in localStorage.
+// Language: Telugu (default) or English, picked with the toggle at the top;
+// the choice is saved in localStorage. Voice, recognition language, parsing
+// and all UI text follow the selected language. Facts are identical in both.
 // No API keys, no backend. Works in Chrome with a mic; text input is the fallback.
 const micBtn = document.getElementById("micBtn");
 const statusEl = document.getElementById("status");
@@ -20,8 +23,92 @@ const grievanceConfirmYes = document.getElementById("grievanceConfirmYes");
 const grievanceConfirmNo = document.getElementById("grievanceConfirmNo");
 const grievanceStatusEl = document.getElementById("grievanceStatus");
 const grievanceListEl = document.getElementById("grievanceList");
+const langTeBtn = document.getElementById("langTeBtn");
+const langEnBtn = document.getElementById("langEnBtn");
+const pageTitleEl = document.getElementById("pageTitle");
+const pageSubEl = document.getElementById("pageSub");
+const schemesHeadingEl = document.getElementById("schemesHeading");
+const grievanceHeadingEl = document.getElementById("grievanceHeading");
+const grievanceIntroEl = document.getElementById("grievanceIntro");
+const grievanceLabelEl = document.getElementById("grievanceLabel");
+const grievanceListHeadingEl = document.getElementById("grievanceListHeading");
+const pageFooterEl = document.getElementById("pageFooter");
 
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+// ---- Language ----
+// "te" (default) or "en". Saved in localStorage, restored on the next visit.
+const LANG_KEY = "scheme-saathi-lang-v1";
+let lang = "te";
+try {
+  const savedLang = window.localStorage && window.localStorage.getItem(LANG_KEY);
+  if (savedLang === "en" || savedLang === "te") lang = savedLang;
+} catch (e) {
+  // Storage unavailable — Telugu default still works.
+}
+
+// Every UI string in both languages. Spoken Telugu strings are byte-identical
+// to the keys in voice-map.js (te map), so the pre-recorded MP3s keep playing.
+const T = {
+  pageTitle: { te: "పథక సాథీ", en: "Scheme Saathi" },
+  pageSub: { te: "తెలుగులో అడిగితే చాలు. ఆంధ్రప్రదేశ్ పథకాల గురించి మాట్లాడి అడగండి.", en: "Just ask in English. Ask about Andhra Pradesh schemes by speaking." },
+  micLabel: { te: "🎤 మాట్లాడండి", en: "🎤 Speak" },
+  micListening: { te: "🎤 వింటున్నాను…", en: "🎤 Listening…" },
+  statusInitial: { te: "మైక్రోఫోన్ బటన్‌ను నొక్కి తెలుగులో అడగండి. ఉదాహరణ: \"నాకు తల్లికి వందనం వస్తుందా?\"", en: "Press the microphone button and ask in English. Example: \"Am I eligible for Talliki Vandanam?\"" },
+  textPlaceholder: { te: "లేదా ఇక్కడ రాయండి… ఉదా: తల్లికి వందనం", en: "Or type here… e.g. Talliki Vandanam" },
+  askBtn: { te: "అడగండి", en: "Ask" },
+  demoTalliki: { te: "ప్రదర్శన — తల్లికి వందనం", en: "Demo — Talliki Vandanam" },
+  demoAnnadata: { te: "ప్రదర్శన — అన్నదాత సుఖీభవ", en: "Demo — Annadata Sukhibhava" },
+  schemesHeading: { te: "పథకాలు", en: "Schemes" },
+  grievanceHeading: { te: "ఫిర్యాదు నమోదు", en: "File a Grievance" },
+  grievanceIntro: { te: "పథకం గురించి ఫిర్యాదు ఉంటే, మాట్లాడి చెప్పండి. మీ ఫిర్యాదును చదివి వినిపిస్తాం; మీరు నిర్ధారించిన తర్వాత భద్రపరుస్తాం.", en: "If you have a complaint about a scheme, tell us by speaking. We will read it back to you, and save it after you confirm." },
+  grievanceLabel: { te: "ఏ పథకం గురించి?", en: "Which scheme is it about?" },
+  grievanceMicBtn: { te: "🎤 ఫిర్యాదు చెప్పండి", en: "🎤 Tell your complaint" },
+  grievanceTextPlaceholder: { te: "లేదా ఫిర్యాదును ఇక్కడ రాయండి…", en: "Or type your complaint here…" },
+  grievanceReadBtn: { te: "వినిపించండి", en: "Read it back" },
+  grievanceConfirmYes: { te: "అవును — భద్రపరచండి", en: "Yes — save it" },
+  grievanceConfirmNo: { te: "కాదు — మళ్లీ చెప్పండి", en: "No — say it again" },
+  grievanceListHeading: { te: "నా ఫిర్యాదులు", en: "My Grievances" },
+  grievanceOther: { te: "మరొక పథకం", en: "Another scheme" },
+  grievanceEmpty: { te: "ఇంకా ఫిర్యాదులు లేవు.", en: "No grievances yet." },
+  grievanceDelete: { te: "తొలగించండి", en: "Delete" },
+  grievanceStatusPending: { te: "పెండింగ్‌లో ఉంది", en: "Pending" },
+  pageFooter: { te: "పథక సాథీ — ఆంధ్రప్రదేశ్ పథకాల కోసం తెలుగు స్వర సహాయకుడు. మొత్తాలను 2026 నవంబరు నాటి అధికారిక ఆంధ్రప్రదేశ్ ప్రభుత్వ ఆధారాలతో సరిపోల్చాం. ప్రారంభం కాని పథకాల ద్వారా డబ్బులు వస్తాయని చెప్పదు.", en: "Scheme Saathi — a voice assistant for Andhra Pradesh schemes, in Telugu and English. Amounts verified against official Andhra Pradesh government sources as of November 2026. It never promises money from schemes that have not launched." },
+  youPrefix: { te: "మీరు: ", en: "You: " },
+  listening: { te: "వింటున్నాను… తెలుగులో మాట్లాడండి.", en: "Listening… please speak in English." },
+  noSpeechRecognition: { te: "మీ విహారిణిలో స్వర గుర్తింపు సౌకర్యం లేదు. కింద రాసి అడగండి.", en: "Your browser does not support voice recognition. Please type below." },
+  micDenied: { te: "మైక్రోఫోన్ అనుమతి ఇవ్వలేదు — బటన్ నొక్కి మళ్లీ ప్రయత్నించండి లేదా రాసి అడగండి", en: "Microphone permission was not given — press the button and try again, or type your question." },
+  micFailed: { te: "మైక్రోఫోన్ పనిచేయడం లేదు. మళ్లీ ప్రయత్నించండి.", en: "The microphone is not working. Please try again." },
+  micFailedAgain: { te: "మళ్లీ వినలేకపోయాం. మైక్రోఫోన్ బటన్ నొక్కండి లేదా రాసి అడగండి.", en: "We could not hear you again. Press the microphone button or type your question." },
+  finishDone: { te: "అర్హత పరిశీలన పూర్తయింది.", en: "Eligibility check complete." },
+  schemeNotFound: { te: "పథకం కనబడలేదు.", en: "Scheme not found." },
+  notLaunched: { te: "ఈ పథకం ఇంకా ప్రారంభం కాలేదు.", en: "This scheme has not launched yet." },
+  demoTallikiText: { te: "ప్రదర్శన: నాకు తల్లికి వందనం వస్తుందా?", en: "Demo: Am I eligible for Talliki Vandanam?" },
+  demoAnnadataText: { te: "ప్రదర్శన: నాకు అన్నదాత సుఖీభవ వస్తుందా?", en: "Demo: Am I eligible for Annadata Sukhibhava?" },
+  retryCount: { te: "సంఖ్య చెప్పండి — ఒకటి, రెండు, మూడు… లేదా అవును / కాదు అని చెప్పండి.", en: "Say a number — one, two, three… or say yes / no." },
+  retryYesNo: { te: "అర్థం కాలేదు. అవును లేదా కాదు అని చెప్పండి.", en: "I did not understand. Say yes or no." },
+  helpUnknown: { te: "ఆ పథకం గురించి నాకు సమాచారం లేదు. తల్లికి వందనం, అన్నదాత సుఖీభవ, ఎన్‌టీఆర్ భరోసా, దీపం 2.0, స్త్రీ శక్తి — వీటిలో ఏదైనా అడగండి.", en: "I do not have information about that scheme. Ask about Talliki Vandanam, Annadata Sukhibhava, NTR Bharosa, Deepam 2.0, Stree Shakti — any of these." },
+  grvAsk: { te: "మీ ఫిర్యాదు చెప్పండి. మైక్రోఫోన్ బటన్‌ను నొక్కి మాట్లాడండి లేదా కింద రాయండి.", en: "Please tell me your complaint. Press the microphone button and speak, or type it below." },
+  grvEmpty: { te: "ఫిర్యాదు చెప్పలేదు. మళ్లీ చెప్పండి లేదా రాయండి.", en: "You did not say the complaint. Please say it again or type it." },
+  grvAgain: { te: "సరే, మళ్లీ చెప్పండి. మైక్రోఫోన్ బటన్‌ను నొక్కి ఫిర్యాదు చెప్పండి.", en: "Okay, please say it again. Press the microphone button and tell me your complaint." },
+  grvTypeFirst: { te: "ముందుగా ఫిర్యాదు రాయండి లేదా మైక్రోఫోన్‌లో చెప్పండి.", en: "First write the complaint or speak it into the microphone." },
+};
+function t(key) {
+  return (T[key] && T[key][lang]) || (T[key] && T[key].te) || "";
+}
+
+// Scheme data in the selected language (facts identical in both).
+function sName(s) { return lang === "en" ? (s.nameEn || s.name) : s.nameTe; }
+function sAmount(s) { return lang === "en" ? (s.amountEn || s.amount) : s.amountTe; }
+function sWho(s) { return lang === "en" ? (s.whoEn || s.who) : s.whoTe; }
+function sDocs(s) { return lang === "en" ? (s.documentsEn || s.documents) : s.documentsTe; }
+function sApply(s) { return lang === "en" ? (s.applyEn || s.applyTe) : s.applyTe; }
+function sWarning(s) { return lang === "en" ? (s.warningEn || s.warningTe) : s.warningTe; }
+function qAsk(q) { return lang === "en" ? (q.askEn || q.askTe) : q.askTe; }
+function qHint(q) {
+  if (lang === "en") return q.hintEn || "(Say yes or no)";
+  return q.hintTe || "(అవును లేదా కాదు అని చెప్పండి)";
+}
 
 // Modes: "idle" | "scheme" | "grievance-record" | "grievance-confirm"
 let mode = "idle";
@@ -36,15 +123,14 @@ let speechToken = 0;
 let isSpeaking = false;
 const MAX_AUTO_RETRIES = 1;
 
-const MIC_LABEL = "🎤 మాట్లాడండి";
-const MIC_LISTENING = "🎤 వింటున్నాను…";
-
-// Speak Telugu aloud.
-// First: pre-recorded Piper voice (te_IN-maya-medium, free, from GitHub repo
-// rhasspy/piper) in app/audio/, keyed by the exact text in voice-map.js.
-// Otherwise: the best browser Telugu voice (Google Telugu first, then any
-// Microsoft natural te-IN voice, then any te-IN voice). Dynamic text with no
-// recording (e.g. grievance read-back) always uses the browser voice.
+// Speak aloud in the selected language.
+// First: pre-recorded Piper voice in app/audio/, keyed by the exact text in
+// voice-map.js — te_IN-maya-medium for Telugu, en_US-lessac-medium for
+// English (both free, from GitHub repo rhasspy/piper).
+// Otherwise: the best browser voice in the selected language (Google first,
+// then any Microsoft natural voice, then any voice in that language).
+// Dynamic text with no recording (e.g. grievance read-back) always uses
+// the browser voice.
 let _voiceAudio = null;
 function cancelSpeech() {
   speechToken += 1;
@@ -58,22 +144,23 @@ function cancelSpeech() {
   if ("speechSynthesis" in window) window.speechSynthesis.cancel();
 }
 
-function bestTeVoice() {
+function bestVoice() {
   if (!("speechSynthesis" in window)) return null;
   const vs = window.speechSynthesis.getVoices() || [];
-  const te = vs.filter((v) => v.lang && v.lang.toLowerCase().startsWith("te"));
-  return te.find((v) => /google/i.test(v.name)) || te.find((v) => /microsoft/i.test(v.name)) || te[0] || null;
+  const prefix = lang === "en" ? "en" : "te";
+  const list = vs.filter((v) => v.lang && v.lang.toLowerCase().startsWith(prefix));
+  return list.find((v) => /google/i.test(v.name)) || list.find((v) => /microsoft/i.test(v.name)) || list[0] || null;
 }
-function speakBrowser(textTe, onended, token) {
+function speakBrowser(text, onended, token) {
   if (!("speechSynthesis" in window)) {
     isSpeaking = false;
     onended();
     return;
   }
-  const u = new SpeechSynthesisUtterance(textTe);
-  u.lang = "te-IN";
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = lang === "en" ? "en-US" : "te-IN";
   u.rate = 0.95;
-  const v = bestTeVoice();
+  const v = bestVoice();
   if (v) u.voice = v;
   let finished = false;
   const finish = () => {
@@ -87,11 +174,12 @@ function speakBrowser(textTe, onended, token) {
   window.speechSynthesis.speak(u);
 }
 
-function speak(textTe, onended = () => {}) {
+function speak(text, onended = () => {}) {
   cancelSpeech();
   isSpeaking = true;
   const token = speechToken;
-  const file = (typeof VOICE_FILES !== "undefined" && VOICE_FILES[textTe]) || null;
+  const map = (typeof VOICE_FILES !== "undefined" && VOICE_FILES[lang]) || null;
+  const file = (map && map[text]) || null;
   if (file) {
     _voiceAudio = new Audio(file);
     let finished = false;
@@ -107,23 +195,23 @@ function speak(textTe, onended = () => {}) {
       if (finished || token !== speechToken) return;
       finished = true;
       _voiceAudio = null;
-      speakBrowser(textTe, onended, token);
+      speakBrowser(text, onended, token);
     };
     _voiceAudio.play().catch(() => {
       if (finished || token !== speechToken) return;
       finished = true;
       _voiceAudio = null;
-      speakBrowser(textTe, onended, token);
+      speakBrowser(text, onended, token);
     });
     return;
   }
-  speakBrowser(textTe, onended, token);
+  speakBrowser(text, onended, token);
 }
 
-function showAnswer(textTe) {
+function showAnswer(text) {
   cancelRecognition();
-  answerEl.textContent = textTe;
-  speak(textTe, maybeAutoListen);
+  answerEl.textContent = text;
+  speak(text, maybeAutoListen);
 }
 
 function setStatus(text) {
@@ -142,16 +230,21 @@ function escapeHtml(s) {
     .replace(/"/g, "&quot;");
 }
 
-// Yes / No in Roman Telugu, Telugu script, or English. Returns true/false/null.
+// Yes / No in Telugu script, Roman Telugu, or English. Returns true/false/null.
+// English words are matched as whole words, so "no" inside another word
+// (e.g. "know") never counts as "no".
 function parseYesNo(raw) {
   const t = (raw || "").trim().toLowerCase();
-  if (t.includes("avunu") || t.includes("అవును") || t === "yes") return true;
-  if (t.includes("kadu") || t.includes("kadhu") || t.includes("కాదు") || t === "no") return false;
+  if (t.includes("avunu") || t.includes("అవును")) return true;
+  if (t.includes("kadu") || t.includes("kadhu") || t.includes("కాదు")) return false;
+  const words = t.split(/[^a-z]+/).filter(Boolean);
+  if (words.includes("yes") || words.includes("yeah") || words.includes("yep")) return true;
+  if (words.includes("no") || words.includes("nope")) return false;
   return null;
 }
 
-// A number spoken as digits ("2") or as a Telugu number word ("rendu", "రెండు").
-// Returns the number, or null when no number was heard.
+// A number spoken as digits ("2"), a Telugu number word ("rendu", "రెండు")
+// or an English number word ("two"). Returns the number, or null.
 const TE_NUMBERS = {
   okati: 1, "ఒకటి": 1, okaru: 1,
   rendu: 2, "రెండు": 2,
@@ -164,12 +257,20 @@ const TE_NUMBERS = {
   tommidi: 9, "తొమ్మిది": 9,
   padi: 10, "పది": 10,
 };
+const EN_NUMBERS = {
+  one: 1, two: 2, three: 3, four: 4, five: 5,
+  six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+};
 function parseCount(raw) {
   const t = (raw || "").trim().toLowerCase();
   const d = t.match(/\d+/);
   if (d) return parseInt(d[0], 10);
   for (const [w, n] of Object.entries(TE_NUMBERS)) {
     if (t.includes(w)) return n;
+  }
+  const words = t.split(/[^a-z]+/).filter(Boolean);
+  for (const [w, n] of Object.entries(EN_NUMBERS)) {
+    if (words.includes(w)) return n;
   }
   return null;
 }
@@ -180,14 +281,14 @@ function renderSchemes() {
   for (const s of SCHEMES) {
     const div = document.createElement("div");
     div.className = "card";
-    div.innerHTML = "<b>" + s.nameTe + "</b><br><span class='amt'>" + s.amountTe + "</span><br>" + s.whoTe;
+    div.innerHTML = "<b>" + sName(s) + "</b><br><span class='amt'>" + sAmount(s) + "</span><br>" + sWho(s);
     div.addEventListener("click", () => startSchemeFlow(s));
     schemeListEl.appendChild(div);
   }
   for (const s of NOT_LAUNCHED) {
     const div = document.createElement("div");
     div.className = "card";
-    div.innerHTML = "<b>" + s.nameTe + "</b><br><span class='warn'>" + s.warningTe + "</span>";
+    div.innerHTML = "<b>" + sName(s) + "</b><br><span class='warn'>" + sWarning(s) + "</span>";
     schemeListEl.appendChild(div);
   }
 }
@@ -207,8 +308,7 @@ function startSchemeFlow(scheme) {
 
 function askNextQuestion() {
   const q = currentScheme.questions[questionIndex];
-  const hint = q.hintTe || "(అవును లేదా కాదు అని చెప్పండి)";
-  const text = q.askTe + " " + hint;
+  const text = qAsk(q) + " " + qHint(q);
   setStatus(text);
   showAnswer(text);
 }
@@ -234,14 +334,14 @@ function handleAnswer(raw) {
       advance();
       return;
     }
-    const retry = "సంఖ్య చెప్పండి — ఒకటి, రెండు, మూడు… లేదా అవును / కాదు అని చెప్పండి.";
+    const retry = t("retryCount");
     setStatus(retry);
     showAnswer(retry);
     return;
   }
   const yn = parseYesNo(raw);
   if (yn === null) {
-    const retry = "అర్థం కాలేదు. అవును లేదా కాదు అని చెప్పండి.";
+    const retry = t("retryYesNo");
     setStatus(retry);
     showAnswer(retry);
     return;
@@ -267,18 +367,33 @@ function finishFlow() {
   const s = currentScheme;
   const ok = isEligible();
   let text;
-  if (ok) {
-    if (s.id === "talliki-vandanam" && typeof answers.count === "number") {
-      const total = answers.count * 15000;
-      text = "మీకు " + s.nameTe + " వస్తుంది. " + answers.count + " మంది పిల్లలకు మొత్తం ₹" + total.toLocaleString("en-IN") + " వస్తుంది. ";
+  if (lang === "en") {
+    if (ok) {
+      if (s.id === "talliki-vandanam" && typeof answers.count === "number") {
+        const total = answers.count * 15000;
+        const childWord = answers.count === 1 ? "child" : "children";
+        text = "You are eligible for " + sName(s) + ". For " + answers.count + " " + childWord + ", the total amount is ₹" + total.toLocaleString("en-IN") + ". ";
+      } else {
+        text = "You are eligible for " + sName(s) + ". " + sAmount(s) + ". ";
+      }
     } else {
-      text = "మీకు " + s.nameTe + " వస్తుంది. " + s.amountTe + ". ";
+      text = "You are currently not eligible for " + sName(s) + ". Reason: not all eligibility conditions are met. ";
     }
+    text += "Documents: " + sDocs(s).join(", ") + ". " + sApply(s);
   } else {
-    text = "మీకు ప్రస్తుతం " + s.nameTe + " రావడం లేదు. కారణం: అర్హత నిబంధనలన్నీ సరిపోలలేదు. ";
+    if (ok) {
+      if (s.id === "talliki-vandanam" && typeof answers.count === "number") {
+        const total = answers.count * 15000;
+        text = "మీకు " + s.nameTe + " వస్తుంది. " + answers.count + " మంది పిల్లలకు మొత్తం ₹" + total.toLocaleString("en-IN") + " వస్తుంది. ";
+      } else {
+        text = "మీకు " + s.nameTe + " వస్తుంది. " + s.amountTe + ". ";
+      }
+    } else {
+      text = "మీకు ప్రస్తుతం " + s.nameTe + " రావడం లేదు. కారణం: అర్హత నిబంధనలన్నీ సరిపోలలేదు. ";
+    }
+    text += "పత్రాలు: " + s.documentsTe.join(", ") + ". " + s.applyTe;
   }
-  text += "పత్రాలు: " + s.documentsTe.join(", ") + ". " + s.applyTe;
-  setStatus("అర్హత పరిశీలన పూర్తయింది.");
+  setStatus(t("finishDone"));
   currentScheme = null;
   mode = "idle";
   showAnswer(text);
@@ -288,17 +403,17 @@ function finishFlow() {
 function handleQuestion(raw) {
   const text = (raw || "").trim();
   if (!text) return;
-  transcriptEl.textContent = "మీరు: " + text;
+  transcriptEl.textContent = t("youPrefix") + text;
   const found = findScheme(text);
   if (!found) {
-    const help = "ఆ పథకం గురించి నాకు సమాచారం లేదు. తల్లికి వందనం, అన్నదాత సుఖీభవ, ఎన్‌టీఆర్ భరోసా, దీపం 2.0, స్త్రీ శక్తి — వీటిలో ఏదైనా అడగండి.";
-    setStatus("పథకం కనబడలేదు.");
+    const help = t("helpUnknown");
+    setStatus(t("schemeNotFound"));
     showAnswer(help);
     return;
   }
   if (found.type === "not-launched") {
-    setStatus("ఈ పథకం ఇంకా ప్రారంభం కాలేదు.");
-    showAnswer(found.scheme.warningTe);
+    setStatus(t("notLaunched"));
+    showAnswer(sWarning(found.scheme));
     return;
   }
   startSchemeFlow(found.scheme);
@@ -308,39 +423,44 @@ function handleQuestion(raw) {
 
 function schemeNameById(id) {
   const s = SCHEMES.find((x) => x.id === id);
-  return s ? s.nameTe : "ఇతర పథకం";
+  return s ? sName(s) : t("grievanceOther");
 }
 
 function populateGrievanceSchemes() {
+  const cur = grievanceSchemeEl.value;
+  grievanceSchemeEl.innerHTML = "";
   for (const s of SCHEMES) {
     const o = document.createElement("option");
     o.value = s.id;
-    o.textContent = s.nameTe;
+    o.textContent = sName(s);
     grievanceSchemeEl.appendChild(o);
   }
   const o = document.createElement("option");
   o.value = "other";
-  o.textContent = "మరొక పథకం";
+  o.textContent = t("grievanceOther");
   grievanceSchemeEl.appendChild(o);
+  if (cur) grievanceSchemeEl.value = cur;
 }
 
 function startGrievanceRecord() {
   mode = "grievance-record";
   pendingGrievance = null;
   grievanceConfirmRow.style.display = "none";
-  const msg = "మీ ఫిర్యాదు చెప్పండి. మైక్రోఫోన్ బటన్‌ను నొక్కి మాట్లాడండి లేదా కింద రాయండి.";
+  const msg = t("grvAsk");
   setGrievanceStatus(msg);
   showAnswer(msg);
 }
 
 function captureGrievance(text) {
-  const t = (text || "").trim();
-  if (!t) {
-    setGrievanceStatus("ఫిర్యాదు చెప్పలేదు. మళ్లీ చెప్పండి లేదా రాయండి.");
+  const t0 = (text || "").trim();
+  if (!t0) {
+    setGrievanceStatus(t("grvEmpty"));
     return;
   }
-  pendingGrievance = { schemeId: grievanceSchemeEl.value, text: t };
-  const back = "మీ ఫిర్యాదు: " + t + ". పథకం: " + schemeNameById(pendingGrievance.schemeId) + ". ఇది సరైనదేనా? అవును లేదా కాదు అని చెప్పండి.";
+  pendingGrievance = { schemeId: grievanceSchemeEl.value, text: t0 };
+  const back = lang === "en"
+    ? "Your grievance: " + t0 + ". Scheme: " + schemeNameById(pendingGrievance.schemeId) + ". Is this correct? Say yes or no."
+    : "మీ ఫిర్యాదు: " + t0 + ". పథకం: " + schemeNameById(pendingGrievance.schemeId) + ". ఇది సరైనదేనా? అవును లేదా కాదు అని చెప్పండి.";
   setGrievanceStatus(back);
   grievanceConfirmRow.style.display = "flex";
   mode = "grievance-confirm";
@@ -354,9 +474,12 @@ function confirmGrievance(yes) {
       schemeId: pendingGrievance.schemeId,
       scheme: schemeNameById(pendingGrievance.schemeId),
       text: pendingGrievance.text,
+      status: t("grievanceStatusPending"),
     });
     renderGrievances();
-    const msg = "మీ ఫిర్యాదు భద్రపరచబడింది. ఫిర్యాదు సంఖ్య: " + g.id + ". స్థితి: పెండింగ్‌లో ఉంది.";
+    const msg = lang === "en"
+      ? "Your grievance has been saved. Grievance number: " + g.id + ". Status: Pending."
+      : "మీ ఫిర్యాదు భద్రపరచబడింది. ఫిర్యాదు సంఖ్య: " + g.id + ". స్థితి: పెండింగ్‌లో ఉంది.";
     pendingGrievance = null;
     grievanceTextEl.value = "";
     grievanceConfirmRow.style.display = "none";
@@ -364,7 +487,7 @@ function confirmGrievance(yes) {
     setGrievanceStatus(msg);
     showAnswer(msg);
   } else {
-    const msg = "సరే, మళ్లీ చెప్పండి. మైక్రోఫోన్ బటన్‌ను నొక్కి ఫిర్యాదు చెప్పండి.";
+    const msg = t("grvAgain");
     setGrievanceStatus(msg);
     mode = "grievance-record";
     grievanceConfirmRow.style.display = "none";
@@ -377,7 +500,7 @@ function confirmGrievance(yes) {
 function handleGrievanceConfirm(raw) {
   const yn = parseYesNo(raw);
   if (yn === null) {
-    const retry = "అర్థం కాలేదు. అవును లేదా కాదు అని చెప్పండి.";
+    const retry = t("retryYesNo");
     setGrievanceStatus(retry);
     showAnswer(retry);
     return;
@@ -389,7 +512,7 @@ function renderGrievances() {
   const list = loadGrievances();
   grievanceListEl.innerHTML = "";
   if (list.length === 0) {
-    grievanceListEl.innerHTML = "<p class='muted'>ఇంకా ఫిర్యాదులు లేవు.</p>";
+    grievanceListEl.innerHTML = "<p class='muted'>" + t("grievanceEmpty") + "</p>";
     return;
   }
   for (const g of list) {
@@ -400,7 +523,7 @@ function renderGrievances() {
       escapeHtml(g.scheme) + "<br>" + escapeHtml(g.text);
     const del = document.createElement("button");
     del.className = "small danger";
-    del.textContent = "తొలగించండి";
+    del.textContent = t("grievanceDelete");
     del.addEventListener("click", () => {
       deleteGrievance(g.id);
       renderGrievances();
@@ -421,7 +544,7 @@ function routeHeard(heard) {
 
 function setMicListening(listening) {
   micBtn.classList.toggle("listening", listening);
-  micBtn.textContent = listening ? MIC_LISTENING : MIC_LABEL;
+  micBtn.textContent = listening ? t("micListening") : t("micLabel");
 }
 
 function maybeAutoListen() {
@@ -446,15 +569,15 @@ function cancelRecognition() {
 function handleListenFailure(error) {
   if (error === "not-allowed" || error === "service-not-allowed" || error === "security") {
     autoListenEnabled = false;
-    setStatus("మైక్రోఫోన్ అనుమతి ఇవ్వలేదు — బటన్ నొక్కి మళ్లీ ప్రయత్నించండి లేదా రాసి అడగండి");
+    setStatus(t("micDenied"));
     return;
   }
 
-  const retry = "మైక్రోఫోన్ పనిచేయడం లేదు. మళ్లీ ప్రయత్నించండి.";
+  const retry = t("micFailed");
   listenFailures += 1;
   if (listenFailures > MAX_AUTO_RETRIES) {
     autoListenEnabled = false;
-    setStatus("మళ్లీ వినలేకపోయాం. మైక్రోఫోన్ బటన్ నొక్కండి లేదా రాసి అడగండి.");
+    setStatus(t("micFailedAgain"));
     answerEl.textContent = retry;
     speak(retry);
     return;
@@ -464,11 +587,12 @@ function handleListenFailure(error) {
   showAnswer(retry);
 }
 
-// Listen once in Telugu. Automatic starts happen only after the user has
-// successfully started recognition from a mic-button click at least once.
+// Listen once in the selected language. Automatic starts happen only after
+// the user has successfully started recognition from a mic-button click
+// at least once.
 function startListening(manual) {
   if (!SpeechRecognition) {
-    setStatus("మీ విహారిణిలో స్వర గుర్తింపు సౌకర్యం లేదు. కింద రాసి అడగండి.");
+    setStatus(t("noSpeechRecognition"));
     return;
   }
   if (activeRecognition) return;
@@ -478,11 +602,11 @@ function startListening(manual) {
   activeRecognition = rec;
   let receivedResult = false;
   let recognitionError = null;
-  rec.lang = "te-IN";
+  rec.lang = lang === "en" ? "en-US" : "te-IN";
   rec.interimResults = false;
   rec.maxAlternatives = 1;
   setMicListening(true);
-  setStatus("వింటున్నాను… తెలుగులో మాట్లాడండి.");
+  setStatus(t("listening"));
   rec.onstart = () => {
     if (manual) {
       autoListenEnabled = true;
@@ -494,7 +618,7 @@ function startListening(manual) {
     if (!heard) return;
     receivedResult = true;
     listenFailures = 0;
-    transcriptEl.textContent = "మీరు: " + heard;
+    transcriptEl.textContent = t("youPrefix") + heard;
     setMicListening(false);
     routeHeard(heard);
   };
@@ -520,7 +644,52 @@ function listenOnce() {
   startListening(true);
 }
 
+// ---- Language toggle ----
+function applyLang() {
+  if (document.documentElement) document.documentElement.lang = lang;
+  if (pageTitleEl) pageTitleEl.textContent = t("pageTitle");
+  if (pageSubEl) pageSubEl.textContent = t("pageSub");
+  if (schemesHeadingEl) schemesHeadingEl.textContent = t("schemesHeading");
+  if (grievanceHeadingEl) grievanceHeadingEl.textContent = t("grievanceHeading");
+  if (grievanceIntroEl) grievanceIntroEl.textContent = t("grievanceIntro");
+  if (grievanceLabelEl) grievanceLabelEl.textContent = t("grievanceLabel");
+  if (grievanceListHeadingEl) grievanceListHeadingEl.textContent = t("grievanceListHeading");
+  if (pageFooterEl) pageFooterEl.textContent = t("pageFooter");
+  if (textInput) textInput.placeholder = t("textPlaceholder");
+  if (askBtn) askBtn.textContent = t("askBtn");
+  if (demoBtn) demoBtn.textContent = t("demoTalliki");
+  if (demoBtn2) demoBtn2.textContent = t("demoAnnadata");
+  if (grievanceMicBtn) grievanceMicBtn.textContent = t("grievanceMicBtn");
+  if (grievanceTextEl) grievanceTextEl.placeholder = t("grievanceTextPlaceholder");
+  if (grievanceReadBtn) grievanceReadBtn.textContent = t("grievanceReadBtn");
+  if (grievanceConfirmYes) grievanceConfirmYes.textContent = t("grievanceConfirmYes");
+  if (grievanceConfirmNo) grievanceConfirmNo.textContent = t("grievanceConfirmNo");
+  if (langTeBtn) langTeBtn.classList.toggle("active", lang === "te");
+  if (langEnBtn) langEnBtn.classList.toggle("active", lang === "en");
+  setMicListening(false);
+  if (mode === "idle") setStatus(t("statusInitial"));
+}
+
+function setLang(newLang) {
+  if (newLang !== "te" && newLang !== "en") return;
+  if (newLang === lang) return;
+  cancelSpeech();
+  cancelRecognition();
+  lang = newLang;
+  try {
+    if (window.localStorage) window.localStorage.setItem(LANG_KEY, lang);
+  } catch (e) {
+    // Storage unavailable — the switch still works for this visit.
+  }
+  applyLang();
+  populateGrievanceSchemes();
+  renderGrievances();
+  renderSchemes();
+}
+
 micBtn.addEventListener("click", listenOnce);
+if (langTeBtn) langTeBtn.addEventListener("click", () => setLang("te"));
+if (langEnBtn) langEnBtn.addEventListener("click", () => setLang("en"));
 askBtn.addEventListener("click", () => {
   cancelRecognition();
   const v = textInput.value;
@@ -538,19 +707,19 @@ grievanceMicBtn.addEventListener("click", () => {
   listenOnce();
 });
 grievanceReadBtn.addEventListener("click", () => {
-  const t = grievanceTextEl.value.trim();
-  if (!t) {
-    setGrievanceStatus("ముందుగా ఫిర్యాదు రాయండి లేదా మైక్రోఫోన్‌లో చెప్పండి.");
+  const t0 = grievanceTextEl.value.trim();
+  if (!t0) {
+    setGrievanceStatus(t("grvTypeFirst"));
     return;
   }
-  captureGrievance(t);
+  captureGrievance(t0);
 });
 grievanceConfirmYes.addEventListener("click", () => confirmGrievance(true));
 grievanceConfirmNo.addEventListener("click", () => confirmGrievance(false));
 
 // Demo without a mic: runs the Talliki Vandanam flow with canned answers.
 demoBtn.addEventListener("click", () => {
-  transcriptEl.textContent = "ప్రదర్శన: నాకు తల్లికి వందనం వస్తుందా?";
+  transcriptEl.textContent = t("demoTallikiText");
   const s = SCHEMES[0];
   startSchemeFlow(s);
   answers = { children: true, count: 2 };
@@ -560,7 +729,7 @@ demoBtn.addEventListener("click", () => {
 
 // Demo without a mic: runs the Annadata Sukhibhava flow with canned answers.
 demoBtn2.addEventListener("click", () => {
-  transcriptEl.textContent = "ప్రదర్శన: నాకు అన్నదాత సుఖీభవ వస్తుందా?";
+  transcriptEl.textContent = t("demoAnnadataText");
   const s = SCHEMES.find((x) => x.id === "annadata-sukhibhava");
   startSchemeFlow(s);
   answers = { farmer: true, land: true };
@@ -568,6 +737,7 @@ demoBtn2.addEventListener("click", () => {
   finishFlow();
 });
 
+applyLang();
 populateGrievanceSchemes();
 renderGrievances();
 renderSchemes();
