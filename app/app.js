@@ -29,6 +29,12 @@ let currentScheme = null;
 let questionIndex = 0;
 let answers = {};
 let pendingGrievance = null;
+let activeRecognition = null;
+let autoListenEnabled = false;
+let listenFailures = 0;
+let speechToken = 0;
+let isSpeaking = false;
+const MAX_AUTO_RETRIES = 1;
 
 const MIC_LABEL = "🎤 మాట్లాడండి";
 const MIC_LISTENING = "🎤 వింటున్నాను…";
@@ -40,37 +46,84 @@ const MIC_LISTENING = "🎤 వింటున్నాను…";
 // Microsoft natural te-IN voice, then any te-IN voice). Dynamic text with no
 // recording (e.g. grievance read-back) always uses the browser voice.
 let _voiceAudio = null;
+function cancelSpeech() {
+  speechToken += 1;
+  isSpeaking = false;
+  if (_voiceAudio) {
+    _voiceAudio.onended = null;
+    _voiceAudio.onerror = null;
+    _voiceAudio.pause();
+    _voiceAudio = null;
+  }
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+}
+
 function bestTeVoice() {
   if (!("speechSynthesis" in window)) return null;
   const vs = window.speechSynthesis.getVoices() || [];
   const te = vs.filter((v) => v.lang && v.lang.toLowerCase().startsWith("te"));
   return te.find((v) => /google/i.test(v.name)) || te.find((v) => /microsoft/i.test(v.name)) || te[0] || null;
 }
-function speakBrowser(textTe) {
-  if (!("speechSynthesis" in window)) return;
-  window.speechSynthesis.cancel();
+function speakBrowser(textTe, onended, token) {
+  if (!("speechSynthesis" in window)) {
+    isSpeaking = false;
+    onended();
+    return;
+  }
   const u = new SpeechSynthesisUtterance(textTe);
   u.lang = "te-IN";
   u.rate = 0.95;
   const v = bestTeVoice();
   if (v) u.voice = v;
+  let finished = false;
+  const finish = () => {
+    if (finished || token !== speechToken) return;
+    finished = true;
+    isSpeaking = false;
+    onended();
+  };
+  u.onend = finish;
+  u.onerror = finish;
   window.speechSynthesis.speak(u);
 }
-function speak(textTe) {
+
+function speak(textTe, onended = () => {}) {
+  cancelSpeech();
+  isSpeaking = true;
+  const token = speechToken;
   const file = (typeof VOICE_FILES !== "undefined" && VOICE_FILES[textTe]) || null;
   if (file) {
-    if (_voiceAudio) _voiceAudio.pause();
-    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
     _voiceAudio = new Audio(file);
-    _voiceAudio.play().catch(() => speakBrowser(textTe));
+    let finished = false;
+    const finish = () => {
+      if (finished || token !== speechToken) return;
+      finished = true;
+      isSpeaking = false;
+      _voiceAudio = null;
+      onended();
+    };
+    _voiceAudio.onended = finish;
+    _voiceAudio.onerror = () => {
+      if (finished || token !== speechToken) return;
+      finished = true;
+      _voiceAudio = null;
+      speakBrowser(textTe, onended, token);
+    };
+    _voiceAudio.play().catch(() => {
+      if (finished || token !== speechToken) return;
+      finished = true;
+      _voiceAudio = null;
+      speakBrowser(textTe, onended, token);
+    });
     return;
   }
-  speakBrowser(textTe);
+  speakBrowser(textTe, onended, token);
 }
 
 function showAnswer(textTe) {
+  cancelRecognition();
   answerEl.textContent = textTe;
-  speak(textTe);
+  speak(textTe, maybeAutoListen);
 }
 
 function setStatus(text) {
@@ -226,9 +279,9 @@ function finishFlow() {
   }
   text += "పత్రాలు: " + s.documentsTe.join(", ") + ". " + s.applyTe;
   setStatus("అర్హత పరిశీలన పూర్తయింది.");
-  showAnswer(text);
   currentScheme = null;
   mode = "idle";
+  showAnswer(text);
 }
 
 // A fresh question (not an answer to a pending question).
@@ -289,9 +342,9 @@ function captureGrievance(text) {
   pendingGrievance = { schemeId: grievanceSchemeEl.value, text: t };
   const back = "మీ ఫిర్యాదు: " + t + ". పథకం: " + schemeNameById(pendingGrievance.schemeId) + ". ఇది సరైనదేనా? అవును లేదా కాదు అని చెప్పండి.";
   setGrievanceStatus(back);
-  showAnswer(back);
   grievanceConfirmRow.style.display = "flex";
   mode = "grievance-confirm";
+  showAnswer(back);
 }
 
 function confirmGrievance(yes) {
@@ -304,21 +357,21 @@ function confirmGrievance(yes) {
     });
     renderGrievances();
     const msg = "మీ ఫిర్యాదు భద్రపరచబడింది. ఫిర్యాదు సంఖ్య: " + g.id + ". స్థితి: పెండింగ్‌లో ఉంది.";
+    pendingGrievance = null;
+    grievanceTextEl.value = "";
+    grievanceConfirmRow.style.display = "none";
+    mode = "idle";
     setGrievanceStatus(msg);
     showAnswer(msg);
   } else {
     const msg = "సరే, మళ్లీ చెప్పండి. మైక్రోఫోన్ బటన్‌ను నొక్కి ఫిర్యాదు చెప్పండి.";
     setGrievanceStatus(msg);
-    showAnswer(msg);
     mode = "grievance-record";
     grievanceConfirmRow.style.display = "none";
     pendingGrievance = null;
+    showAnswer(msg);
     return;
   }
-  pendingGrievance = null;
-  grievanceTextEl.value = "";
-  grievanceConfirmRow.style.display = "none";
-  mode = "idle";
 }
 
 function handleGrievanceConfirm(raw) {
@@ -366,41 +419,110 @@ function routeHeard(heard) {
   else handleQuestion(heard);
 }
 
-// Mic: listen once in Telugu, then handle what was heard.
-function listenOnce() {
+function setMicListening(listening) {
+  micBtn.classList.toggle("listening", listening);
+  micBtn.textContent = listening ? MIC_LISTENING : MIC_LABEL;
+}
+
+function maybeAutoListen() {
+  if (autoListenEnabled && !activeRecognition && !isSpeaking) startListening(false);
+}
+
+function cancelRecognition() {
+  if (!activeRecognition) return;
+  const rec = activeRecognition;
+  activeRecognition = null;
+  rec.onresult = null;
+  rec.onerror = null;
+  rec.onend = null;
+  try {
+    rec.abort();
+  } catch (error) {
+    // Recognition may already have ended.
+  }
+  setMicListening(false);
+}
+
+function handleListenFailure(error) {
+  if (error === "not-allowed" || error === "service-not-allowed" || error === "security") {
+    autoListenEnabled = false;
+    setStatus("మైక్రోఫోన్ అనుమతి ఇవ్వలేదు — బటన్ నొక్కి మళ్లీ ప్రయత్నించండి లేదా రాసి అడగండి");
+    return;
+  }
+
+  const retry = "మైక్రోఫోన్ పనిచేయడం లేదు. మళ్లీ ప్రయత్నించండి.";
+  listenFailures += 1;
+  if (listenFailures > MAX_AUTO_RETRIES) {
+    autoListenEnabled = false;
+    setStatus("మళ్లీ వినలేకపోయాం. మైక్రోఫోన్ బటన్ నొక్కండి లేదా రాసి అడగండి.");
+    answerEl.textContent = retry;
+    speak(retry);
+    return;
+  }
+
+  setStatus(retry);
+  showAnswer(retry);
+}
+
+// Listen once in Telugu. Automatic starts happen only after the user has
+// successfully started recognition from a mic-button click at least once.
+function startListening(manual) {
   if (!SpeechRecognition) {
     setStatus("మీ విహారిణిలో స్వర గుర్తింపు సౌకర్యం లేదు. కింద రాసి అడగండి.");
     return;
   }
+  if (activeRecognition) return;
+
+  if (manual) cancelSpeech();
   const rec = new SpeechRecognition();
+  activeRecognition = rec;
+  let receivedResult = false;
+  let recognitionError = null;
   rec.lang = "te-IN";
   rec.interimResults = false;
   rec.maxAlternatives = 1;
-  micBtn.classList.add("listening");
-  micBtn.textContent = MIC_LISTENING;
+  setMicListening(true);
   setStatus("వింటున్నాను… తెలుగులో మాట్లాడండి.");
+  rec.onstart = () => {
+    if (manual) {
+      autoListenEnabled = true;
+      listenFailures = 0;
+    }
+  };
   rec.onresult = (event) => {
-    const heard = event.results[0][0].transcript;
+    const heard = (event.results[0][0].transcript || "").trim();
+    if (!heard) return;
+    receivedResult = true;
+    listenFailures = 0;
     transcriptEl.textContent = "మీరు: " + heard;
-    micBtn.classList.remove("listening");
-    micBtn.textContent = MIC_LABEL;
+    setMicListening(false);
     routeHeard(heard);
   };
-  rec.onerror = () => {
-    micBtn.classList.remove("listening");
-    micBtn.textContent = MIC_LABEL;
-    setStatus("మైక్రోఫోన్ పనిచేయడం లేదు. మళ్లీ ప్రయత్నించండి.");
-    showAnswer("మైక్రోఫోన్ పనిచేయడం లేదు. మళ్లీ ప్రయత్నించండి.");
+  rec.onerror = (event) => {
+    recognitionError = event.error || "unknown";
   };
   rec.onend = () => {
-    micBtn.classList.remove("listening");
-    micBtn.textContent = MIC_LABEL;
+    if (activeRecognition === rec) activeRecognition = null;
+    setMicListening(false);
+    if (!receivedResult) handleListenFailure(recognitionError || "no-speech");
+    else maybeAutoListen();
   };
-  rec.start();
+  try {
+    rec.start();
+  } catch (error) {
+    if (activeRecognition === rec) activeRecognition = null;
+    setMicListening(false);
+    handleListenFailure(error.name === "NotAllowedError" ? "not-allowed" : "start-failed");
+  }
+}
+
+function listenOnce() {
+  startListening(true);
 }
 
 micBtn.addEventListener("click", listenOnce);
 askBtn.addEventListener("click", () => {
+  cancelRecognition();
   const v = textInput.value;
   textInput.value = "";
   routeHeard(v);
@@ -410,7 +532,9 @@ textInput.addEventListener("keydown", (e) => {
 });
 
 grievanceMicBtn.addEventListener("click", () => {
-  startGrievanceRecord();
+  mode = "grievance-record";
+  pendingGrievance = null;
+  grievanceConfirmRow.style.display = "none";
   listenOnce();
 });
 grievanceReadBtn.addEventListener("click", () => {
