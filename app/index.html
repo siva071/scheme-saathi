@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="te">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>పథక సాథీ</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; background: #fff7ed; color: #1f2937; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  h2 { font-size: 21px; margin: 28px 0 8px; }
+  h3 { font-size: 18px; margin: 20px 0 8px; }
+  .sub { color: #6b7280; margin: 0 0 20px; }
+  .mic-wrap { text-align: center; margin: 20px 0 8px; }
+  #micBtn { width: 148px; height: 148px; font-size: 22px; line-height: 1.35; border: none; border-radius: 50%; background: #ea580c; color: #fff; cursor: pointer; box-shadow: 0 6px 20px rgba(234,88,12,.35); }
+  #micBtn.listening { background: #dc2626; }
+  #status { margin: 12px 0; min-height: 24px; color: #374151; text-align: center; }
+  #transcript, #answer { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 14px; margin: 10px 0; min-height: 48px; white-space: pre-wrap; }
+  #answer { border-color: #fdba74; }
+  .row { display: flex; gap: 8px; margin: 10px 0; flex-wrap: wrap; }
+  input, select, textarea { flex: 1; padding: 12px; border: 1px solid #d1d5db; border-radius: 10px; font-size: 16px; font-family: inherit; background: #fff; }
+  textarea { width: 100%; min-height: 72px; resize: vertical; }
+  label { font-weight: 600; display: block; margin: 10px 0 4px; }
+  button.small { padding: 12px 16px; border-radius: 10px; border: 1px solid #d1d5db; background: #fff; cursor: pointer; font-size: 15px; }
+  button.primary { background: #ea580c; color: #fff; border-color: #ea580c; }
+  button.danger { color: #b91c1c; border-color: #fecaca; }
+  .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 12px 14px; margin: 8px 0; }
+  .card b { font-size: 17px; }
+  .card .amt { color: #047857; font-weight: 700; }
+  .warn { color: #b91c1c; }
+  .muted { color: #6b7280; }
+  .section { border-top: 2px solid #fdba74; margin-top: 28px; padding-top: 8px; }
+  #grievanceStatus { margin: 10px 0; min-height: 24px; color: #374151; }
+</style>
+</head>
+<body>
+<h1>పథక సాథీ</h1>
+<p class="sub">తెలుగులో అడిగితే చాలు. ఆంధ్రప్రదేశ్ పథకాల గురించి మాట్లాడి అడగండి.</p>
+
+<div class="mic-wrap">
+  <button id="micBtn">🎤<br>మాట్లాడండి</button>
+</div>
+<div id="status">మైక్రోఫోన్ బటన్‌ను నొక్కి తెలుగులో అడగండి. ఉదాహరణ: "నాకు తల్లికి వందనం వస్తుందా?"</div>
+
+<div class="row">
+  <input id="textInput" type="text" placeholder="లేదా ఇక్కడ రాయండి… ఉదా: తల్లికి వందనం">
+  <button class="small" id="askBtn">అడగండి</button>
+  <button class="small" id="demoBtn">ప్రదర్శన — తల్లికి వందనం</button>
+  <button class="small" id="demoBtn2">ప్రదర్శన — అన్నదాత సుఖీభవ</button>
+</div>
+
+<div id="transcript" aria-live="polite"></div>
+<div id="answer" aria-live="polite"></div>
+
+<h2>పథకాలు</h2>
+<div id="schemeList"></div>
+
+<div class="section">
+<h2>ఫిర్యాదు నమోదు</h2>
+<p class="muted">పథకం గురించి ఫిర్యాదు ఉంటే, మాట్లాడి చెప్పండి. మీ ఫిర్యాదును చదివి వినిపిస్తాం; మీరు నిర్ధారించిన తర్వాత భద్రపరుస్తాం.</p>
+<label for="grievanceScheme">ఏ పథకం గురించి?</label>
+<select id="grievanceScheme"></select>
+<div class="row">
+  <button class="small primary" id="grievanceMicBtn">🎤 ఫిర్యాదు చెప్పండి</button>
+</div>
+<textarea id="grievanceText" placeholder="లేదా ఫిర్యాదును ఇక్కడ రాయండి…"></textarea>
+<div class="row">
+  <button class="small primary" id="grievanceReadBtn">వినిపించండి</button>
+</div>
+<div id="grievanceStatus"></div>
+<div class="row" id="grievanceConfirmRow" style="display:none">
+  <button class="small primary" id="grievanceConfirmYes">అవును — భద్రపరచండి</button>
+  <button class="small" id="grievanceConfirmNo">కాదు — మళ్లీ చెప్పండి</button>
+</div>
+<h3>నా ఫిర్యాదులు</h3>
+<div id="grievanceList"></div>
+</div>
+
+<p class="muted">పథక సాథీ — ఆంధ్రప్రదేశ్ పథకాల కోసం తెలుగు స్వర సహాయకుడు. మొత్తాలను 2026 నవంబరు నాటి అధికారిక ఆంధ్రప్రదేశ్ ప్రభుత్వ ఆధారాలతో సరిపోల్చాం. ప్రారంభం కాని పథకాల ద్వారా డబ్బులు వస్తాయని చెప్పదు.</p>
+
+<script src="schemes.js"></script>
+<script src="grievance.js"></script>
+<script src="voice-map.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
