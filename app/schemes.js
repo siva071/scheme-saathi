@@ -19,7 +19,7 @@ const SCHEMES = [
     keywords: ["talliki", "vandanam", "తల్లికి", "వందనం", "child", "children", "school", "బిడ్డ", "పిల్లలు", "బడి"],
     questions: [
       { key: "children", ask: "Mee pillalu school ki velthunnara?", askTe: "మీ పిల్లలు బడికి వెళ్తున్నారా?", askEn: "Do your children go to school?", yesEligible: true },
-      { key: "count", ask: "Enni mandi pillalu school ki velthunnaru?", askTe: "ఎంత మంది పిల్లలు బడికి వెళ్తున్నారు?", askEn: "How many children go to school?", hintTe: "(సంఖ్య చెప్పండి — ఒకటి, రెండు, మూడు…)", hintEn: "(Say a number — one, two, three…)", yesEligible: true },
+      { key: "count", ask: "Enni mandi pillalu school ki velthunnaru?", askTe: "ఎంత మంది పిల్లలు బడికి వెళ్తున్నారు?", askEn: "How many children go to school?", hintTe: "(సంఖ్య చెప్పండి: ఒకటి, రెండు, మూడు.)", hintEn: "(Say a number: one, two, three.)", yesEligible: true },
     ],
     documents: ["Aadhaar card", "School admission proof", "Bank account details"],
     documentsTe: ["ఆధార్ కార్డు", "పాఠశాల ప్రవేశ ధ్రువీకరణ పత్రం", "బ్యాంకు ఖాతా వివరాలు"],
@@ -107,8 +107,8 @@ const SCHEMES = [
     documents: ["Aadhaar card"],
     documentsTe: ["ఆధార్ కార్డు"],
     documentsEn: ["Aadhaar card"],
-    applyTe: "బస్సులో ఆధార్ కార్డు చూపిస్తే చాలు — ఉచితంగా ప్రయాణించవచ్చు.",
-    applyEn: "Just show your Aadhaar card in the bus — you can travel free.",
+    applyTe: "బస్సులో ఆధార్ కార్డు చూపిస్తే చాలు. ఉచితంగా ప్రయాణించవచ్చు.",
+    applyEn: "Just show your Aadhaar card in the bus. You can travel free.",
   },
 ];
 
@@ -119,16 +119,16 @@ const NOT_LAUNCHED = [
     name: "Aadabidda Nidhi",
     nameTe: "ఆడబిడ్డ నిధి",
     keywords: ["aadabidda", "ఆడబిడ్డ", "nidhi", "నిధి"],
-    warningTe: "ఆడబిడ్డ నిధి పథకం ఇంకా ప్రారంభం కాలేదు. ఎవరైనా డబ్బులు ఇస్తామని చెబితే, అది మోసం — నమ్మకండి.",
-    warningEn: "The Aadabidda Nidhi scheme has not launched yet. If anyone says they will give you money, it is a fraud — do not believe them.",
+    warningTe: "ఆడబిడ్డ నిధి పథకం ఇంకా ప్రారంభం కాలేదు. ఎవరైనా డబ్బులు ఇస్తామని చెబితే, అది మోసం. నమ్మకండి.",
+    warningEn: "The Aadabidda Nidhi scheme has not launched yet. If anyone says they will give you money, it is a fraud. Do not believe them.",
   },
   {
     id: "unemployment-allowance",
     name: "Unemployment allowance (Nirudhyoga Bruthi)",
     nameTe: "నిరుద్యోగ భృతి",
     keywords: ["unemployment", "allowance", "నిరుద్యోగ", "bruthi", "భృతి", "3000", "₹3,000"],
-    warningTe: "₹3,000 నెలవారీ నిరుద్యోగ భృతి పథకం ఇంకా ప్రారంభం కాలేదు. ఎవరైనా డబ్బులు ఇస్తామని చెబితే, అది మోసం — నమ్మకండి.",
-    warningEn: "The ₹3,000 monthly unemployment allowance scheme has not launched yet. If anyone says they will give you money, it is a fraud — do not believe them.",
+    warningTe: "₹3,000 నెలవారీ నిరుద్యోగ భృతి పథకం ఇంకా ప్రారంభం కాలేదు. ఎవరైనా డబ్బులు ఇస్తామని చెబితే, అది మోసం. నమ్మకండి.",
+    warningEn: "The ₹3,000 monthly unemployment allowance scheme has not launched yet. If anyone says they will give you money, it is a fraud. Do not believe them.",
   },
 ];
 

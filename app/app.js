@@ -6,6 +6,7 @@
 // and all UI text follow the selected language. Facts are identical in both.
 // No API keys, no backend. Works in Chrome with a mic; text input is the fallback.
 const micBtn = document.getElementById("micBtn");
+const micLabelEl = document.getElementById("micLabelText");
 const statusEl = document.getElementById("status");
 const transcriptEl = document.getElementById("transcript");
 const answerEl = document.getElementById("answer");
@@ -52,32 +53,32 @@ try {
 const T = {
   pageTitle: { te: "పథక సాథీ", en: "Scheme Saathi" },
   pageSub: { te: "తెలుగులో అడిగితే చాలు. ఆంధ్రప్రదేశ్ పథకాల గురించి మాట్లాడి అడగండి.", en: "Just ask in English. Ask about Andhra Pradesh schemes by speaking." },
-  micLabel: { te: "🎤 మాట్లాడండి", en: "🎤 Speak" },
-  micListening: { te: "🎤 వింటున్నాను…", en: "🎤 Listening…" },
+  micLabel: { te: "మాట్లాడండి", en: "Speak" },
+  micListening: { te: "వింటున్నాను.", en: "Listening." },
   statusInitial: { te: "మైక్రోఫోన్ బటన్‌ను నొక్కి తెలుగులో అడగండి. ఉదాహరణ: \"నాకు తల్లికి వందనం వస్తుందా?\"", en: "Press the microphone button and ask in English. Example: \"Am I eligible for Talliki Vandanam?\"" },
-  textPlaceholder: { te: "లేదా ఇక్కడ రాయండి… ఉదా: తల్లికి వందనం", en: "Or type here… e.g. Talliki Vandanam" },
+  textPlaceholder: { te: "లేదా ఇక్కడ రాయండి. ఉదాహరణ: తల్లికి వందనం", en: "Or type here. Example: Talliki Vandanam" },
   askBtn: { te: "అడగండి", en: "Ask" },
-  demoTalliki: { te: "ప్రదర్శన — తల్లికి వందనం", en: "Demo — Talliki Vandanam" },
-  demoAnnadata: { te: "ప్రదర్శన — అన్నదాత సుఖీభవ", en: "Demo — Annadata Sukhibhava" },
+  demoTalliki: { te: "ప్రదర్శన: తల్లికి వందనం", en: "Demo: Talliki Vandanam" },
+  demoAnnadata: { te: "ప్రదర్శన: అన్నదాత సుఖీభవ", en: "Demo: Annadata Sukhibhava" },
   schemesHeading: { te: "పథకాలు", en: "Schemes" },
-  grievanceHeading: { te: "ఫిర్యాదు నమోదు", en: "File a Grievance" },
+  grievanceHeading: { te: "ఫిర్యాదు నమోదు", en: "File a grievance" },
   grievanceIntro: { te: "పథకం గురించి ఫిర్యాదు ఉంటే, మాట్లాడి చెప్పండి. మీ ఫిర్యాదును చదివి వినిపిస్తాం; మీరు నిర్ధారించిన తర్వాత భద్రపరుస్తాం.", en: "If you have a complaint about a scheme, tell us by speaking. We will read it back to you, and save it after you confirm." },
   grievanceLabel: { te: "ఏ పథకం గురించి?", en: "Which scheme is it about?" },
-  grievanceMicBtn: { te: "🎤 ఫిర్యాదు చెప్పండి", en: "🎤 Tell your complaint" },
-  grievanceTextPlaceholder: { te: "లేదా ఫిర్యాదును ఇక్కడ రాయండి…", en: "Or type your complaint here…" },
+  grievanceMicBtn: { te: "ఫిర్యాదు చెప్పండి", en: "Tell your complaint" },
+  grievanceTextPlaceholder: { te: "లేదా ఫిర్యాదును ఇక్కడ రాయండి.", en: "Or type your complaint here." },
   grievanceReadBtn: { te: "వినిపించండి", en: "Read it back" },
-  grievanceConfirmYes: { te: "అవును — భద్రపరచండి", en: "Yes — save it" },
-  grievanceConfirmNo: { te: "కాదు — మళ్లీ చెప్పండి", en: "No — say it again" },
-  grievanceListHeading: { te: "నా ఫిర్యాదులు", en: "My Grievances" },
+  grievanceConfirmYes: { te: "అవును, భద్రపరచండి", en: "Yes, save it" },
+  grievanceConfirmNo: { te: "కాదు, మళ్లీ చెప్పండి", en: "No, say it again" },
+  grievanceListHeading: { te: "నా ఫిర్యాదులు", en: "My grievances" },
   grievanceOther: { te: "మరొక పథకం", en: "Another scheme" },
   grievanceEmpty: { te: "ఇంకా ఫిర్యాదులు లేవు.", en: "No grievances yet." },
   grievanceDelete: { te: "తొలగించండి", en: "Delete" },
   grievanceStatusPending: { te: "పెండింగ్‌లో ఉంది", en: "Pending" },
-  pageFooter: { te: "పథక సాథీ — ఆంధ్రప్రదేశ్ పథకాల కోసం తెలుగు స్వర సహాయకుడు. మొత్తాలను 2026 నవంబరు నాటి అధికారిక ఆంధ్రప్రదేశ్ ప్రభుత్వ ఆధారాలతో సరిపోల్చాం. ప్రారంభం కాని పథకాల ద్వారా డబ్బులు వస్తాయని చెప్పదు.", en: "Scheme Saathi — a voice assistant for Andhra Pradesh schemes, in Telugu and English. Amounts verified against official Andhra Pradesh government sources as of November 2026. It never promises money from schemes that have not launched." },
+  pageFooter: { te: "పథక సాథీ అనేది ఆంధ్రప్రదేశ్ పథకాల కోసం తెలుగు స్వర సహాయకుడు. మొత్తాలను 2026 నవంబరు నాటి అధికారిక ఆంధ్రప్రదేశ్ ప్రభుత్వ ఆధారాలతో సరిపోల్చాం. ప్రారంభం కాని పథకాల ద్వారా డబ్బులు వస్తాయని చెప్పదు.", en: "Scheme Saathi is a voice assistant for Andhra Pradesh schemes, in Telugu and English. Amounts verified against official Andhra Pradesh government sources as of November 2026. It never promises money from schemes that have not launched." },
   youPrefix: { te: "మీరు: ", en: "You: " },
-  listening: { te: "వింటున్నాను… తెలుగులో మాట్లాడండి.", en: "Listening… please speak in English." },
-  noSpeechRecognition: { te: "మీ విహారిణిలో స్వర గుర్తింపు సౌకర్యం లేదు. కింద రాసి అడగండి.", en: "Your browser does not support voice recognition. Please type below." },
-  micDenied: { te: "మైక్రోఫోన్ అనుమతి ఇవ్వలేదు — బటన్ నొక్కి మళ్లీ ప్రయత్నించండి లేదా రాసి అడగండి", en: "Microphone permission was not given — press the button and try again, or type your question." },
+  listening: { te: "వింటున్నాను. తెలుగులో మాట్లాడండి.", en: "Listening. Please speak in English." },
+  noSpeechRecognition: { te: "మీ బ్రౌజర్‌లో స్వర గుర్తింపు సౌకర్యం లేదు. కింద రాసి అడగండి.", en: "Your browser does not support voice recognition. Please type below." },
+  micDenied: { te: "మైక్రోఫోన్ అనుమతి ఇవ్వలేదు. బటన్ నొక్కి మళ్లీ ప్రయత్నించండి లేదా రాసి అడగండి.", en: "Microphone permission was not given. Press the button and try again, or type your question." },
   micFailed: { te: "మైక్రోఫోన్ పనిచేయడం లేదు. మళ్లీ ప్రయత్నించండి.", en: "The microphone is not working. Please try again." },
   micFailedAgain: { te: "మళ్లీ వినలేకపోయాం. మైక్రోఫోన్ బటన్ నొక్కండి లేదా రాసి అడగండి.", en: "We could not hear you again. Press the microphone button or type your question." },
   finishDone: { te: "అర్హత పరిశీలన పూర్తయింది.", en: "Eligibility check complete." },
@@ -85,11 +86,11 @@ const T = {
   notLaunched: { te: "ఈ పథకం ఇంకా ప్రారంభం కాలేదు.", en: "This scheme has not launched yet." },
   demoTallikiText: { te: "ప్రదర్శన: నాకు తల్లికి వందనం వస్తుందా?", en: "Demo: Am I eligible for Talliki Vandanam?" },
   demoAnnadataText: { te: "ప్రదర్శన: నాకు అన్నదాత సుఖీభవ వస్తుందా?", en: "Demo: Am I eligible for Annadata Sukhibhava?" },
-  retryCount: { te: "సంఖ్య చెప్పండి — ఒకటి, రెండు, మూడు… లేదా అవును / కాదు అని చెప్పండి.", en: "Say a number — one, two, three… or say yes / no." },
+  retryCount: { te: "సంఖ్య చెప్పండి: ఒకటి, రెండు, మూడు. లేదా అవును / కాదు అని చెప్పండి.", en: "Say a number: one, two, three. Or say yes / no." },
   greeting: { te: "నమస్తే! మీకు ఏ పథకం గురించి తెలుసుకోవాలి? చెప్పండి.", en: "Hello! Which scheme would you like to know about? Please tell me." },
   tapToStart: { te: "ప్రారంభించడానికి మైక్రోఫోన్ బటన్‌ను ఒకసారి నొక్కండి", en: "Tap the microphone button once to start" },
   retryYesNo: { te: "అర్థం కాలేదు. అవును లేదా కాదు అని చెప్పండి.", en: "I did not understand. Say yes or no." },
-  helpUnknown: { te: "ఆ పథకం గురించి నాకు సమాచారం లేదు. తల్లికి వందనం, అన్నదాత సుఖీభవ, ఎన్‌టీఆర్ భరోసా, దీపం 2.0, స్త్రీ శక్తి — వీటిలో ఏదైనా అడగండి.", en: "I do not have information about that scheme. Ask about Talliki Vandanam, Annadata Sukhibhava, NTR Bharosa, Deepam 2.0, Stree Shakti — any of these." },
+  helpUnknown: { te: "ఆ పథకం గురించి నాకు సమాచారం లేదు. తల్లికి వందనం, అన్నదాత సుఖీభవ, ఎన్‌టీఆర్ భరోసా, దీపం 2.0, స్త్రీ శక్తి. వీటిలో ఏదైనా అడగండి.", en: "I do not have information about that scheme. Ask about Talliki Vandanam, Annadata Sukhibhava, NTR Bharosa, Deepam 2.0, Stree Shakti. Ask about any of these." },
   grvAsk: { te: "మీ ఫిర్యాదు చెప్పండి. మైక్రోఫోన్ బటన్‌ను నొక్కి మాట్లాడండి లేదా కింద రాయండి.", en: "Please tell me your complaint. Press the microphone button and speak, or type it below." },
   grvEmpty: { te: "ఫిర్యాదు చెప్పలేదు. మళ్లీ చెప్పండి లేదా రాయండి.", en: "You did not say the complaint. Please say it again or type it." },
   grvAgain: { te: "సరే, మళ్లీ చెప్పండి. మైక్రోఫోన్ బటన్‌ను నొక్కి ఫిర్యాదు చెప్పండి.", en: "Okay, please say it again. Press the microphone button and tell me your complaint." },
@@ -546,7 +547,10 @@ function routeHeard(heard) {
 
 function setMicListening(listening) {
   micBtn.classList.toggle("listening", listening);
-  micBtn.textContent = listening ? t("micListening") : t("micLabel");
+  // The label lives in its own span so the SVG mic icon in the button survives.
+  const label = listening ? t("micListening") : t("micLabel");
+  if (micLabelEl) micLabelEl.textContent = label;
+  else micBtn.textContent = label;
 }
 
 function maybeAutoListen() {
@@ -688,6 +692,7 @@ function greetOnLoad() {
 // ---- Language toggle ----
 function applyLang() {
   if (document.documentElement) document.documentElement.lang = lang;
+  document.title = t("pageTitle");
   if (pageTitleEl) pageTitleEl.textContent = t("pageTitle");
   if (pageSubEl) pageSubEl.textContent = t("pageSub");
   if (schemesHeadingEl) schemesHeadingEl.textContent = t("schemesHeading");
@@ -708,7 +713,15 @@ function applyLang() {
   if (langTeBtn) langTeBtn.classList.toggle("active", lang === "te");
   if (langEnBtn) langEnBtn.classList.toggle("active", lang === "en");
   setMicListening(false);
-  if (mode === "idle") setStatus(t("statusInitial"));
+  // If the answer box still shows the on-load greeting (either language),
+  // refresh it in the new language instead of leaving stale text on screen.
+  // Do not re-speak it; the greeting was already spoken on load.
+  if (mode === "idle" && answerEl && (answerEl.textContent === T.greeting.te || answerEl.textContent === T.greeting.en)) {
+    answerEl.textContent = t("greeting");
+    setStatus(t("greeting"));
+  } else if (mode === "idle") {
+    setStatus(t("statusInitial"));
+  }
 }
 
 function setLang(newLang) {
