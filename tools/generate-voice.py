@@ -135,6 +135,8 @@ def audio_friendly_en(text):
 
 
 PHRASES = [
+    # greeting on page load (spoken + shown), exactly as app.js builds it
+    ("greeting", "నమస్తే! మీకు ఏ పథకం గురించి తెలుసుకోవాలి? చెప్పండి."),
     # questions (askTe + hint), exactly as app.js builds them
     ("q-talliki-children", "మీ పిల్లలు బడికి వెళ్తున్నారా? (అవును లేదా కాదు అని చెప్పండి)"),
     ("q-talliki-count", "ఎంత మంది పిల్లలు బడికి వెళ్తున్నారు? (సంఖ్య చెప్పండి — ఒకటి, రెండు, మూడు…)"),
@@ -167,6 +169,8 @@ for s in ("annadata", "ntr", "deepam"):
 PHRASES.append(("fin-stree-yes", finish("stree", True)))
 
 PHRASES_EN = [
+    # greeting on page load (spoken + shown), exactly as app.js builds it
+    ("greeting", "Hello! Which scheme would you like to know about? Please tell me."),
     # questions (askEn + hint), exactly as app.js builds them
     ("q-talliki-children", "Do your children go to school? (Say yes or no)"),
     ("q-talliki-count", "How many children go to school? (Say a number — one, two, three…)"),
