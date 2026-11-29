@@ -1,31 +1,39 @@
 #!/usr/bin/env python3
-"""Regenerate Scheme Saathi's pre-recorded Telugu voice files.
+"""Regenerate Scheme Saathi's pre-recorded voice files (Telugu + English).
 
-Voice: Piper `te_IN-maya-medium` (GitHub: rhasspy/piper / OHF-Voice/piper1-gpl,
-voice model CC-BY-4.0, free, offline, no API key, no card).
+Telugu voice: Piper `te_IN-maya-medium`. English voice: Piper
+`en_US-lessac-medium`. Both from GitHub: rhasspy/piper / OHF-Voice/piper1-gpl,
+voice models CC-BY-4.0, free, offline, no API key, no card.
 Install once:  pip install piper-tts
                 python -m piper.download_voices te_IN-maya-medium
-Run:            python3 tools/generate-voice.py
-Output:         app/audio/*.mp3 + app/voice-map.js (exact-text -> audio file)
+                python -m piper.download_voices en_US-lessac-medium
+Run:            python3 tools/generate-voice.py [--te-only | --en-only]
+Output:         app/audio/*.mp3 (Telugu) + app/audio/en/*.mp3 (English)
+                + app/voice-map.js (exact-text -> audio file, per language)
 
 The keys in voice-map.js are built EXACTLY like app.js builds its spoken
 strings, so speak() finds the MP3 for every fixed phrase. Dynamic text
 (grievance read-back of the user's own words, Talliki counts above 5,
 grievance numbers) has no MP3 and falls back to the browser voice.
 """
+import argparse
 import json
 import os
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 AUDIO = ROOT / "app" / "audio"
-MODEL = "te_IN-maya-medium"
-# piper binary + voice model: use env overrides, else PATH / repo-local file.
+AUDIO_EN = AUDIO / "en"
+MODEL_TE = "te_IN-maya-medium"
+MODEL_EN = "en_US-lessac-medium"
+# piper binary + voice models: use env overrides, else PATH / repo-local file.
 PIPER = os.environ.get("PIPER_BIN") or shutil.which("piper") or "piper"
-MODEL_PATH = os.environ.get("PIPER_MODEL") or str(ROOT / "tools" / f"{MODEL}.onnx")
+MODEL_TE_PATH = os.environ.get("PIPER_MODEL") or str(ROOT / "tools" / f"{MODEL_TE}.onnx")
+MODEL_EN_PATH = os.environ.get("PIPER_MODEL_EN") or str(ROOT / "tools" / f"{MODEL_EN}.onnx")
 
 DOCS = {
     "talliki": ["ఆధార్ కార్డు", "పాఠశాల ప్రవేశ ధ్రువీకరణ పత్రం", "బ్యాంకు ఖాతా వివరాలు"],
@@ -55,9 +63,38 @@ AMOUNT_TE = {
     "stree": "మహిళలకు ఉచిత బస్సు ప్రయాణం",
 }
 
+# English mirrors of the same facts (same amounts, same documents, same meaning).
+DOCS_EN = {
+    "talliki": ["Aadhaar card", "School admission proof", "Bank account details"],
+    "annadata": ["Aadhaar card", "Land records (Pattadar passbook)", "Bank account details"],
+    "ntr": ["Aadhaar card", "Age proof", "Bank account details"],
+    "deepam": ["Aadhaar card", "LPG connection details", "Bank account details"],
+    "stree": ["Aadhaar card"],
+}
+APPLY_EN = {
+    "talliki": "To apply, visit your nearest MeeSeva centre or check the official Andhra Pradesh government website.",
+    "annadata": "To apply, visit your nearest MeeSeva centre or check the official Andhra Pradesh government website.",
+    "ntr": "To apply, visit your nearest MeeSeva centre or check the official Andhra Pradesh government website.",
+    "deepam": "To apply, contact your LPG distribution centre or check the official Andhra Pradesh government website.",
+    "stree": "Just show your Aadhaar card in the bus — you can travel free.",
+}
+NAME_EN = {
+    "talliki": "Talliki Vandanam",
+    "annadata": "Annadata Sukhibhava",
+    "ntr": "NTR Bharosa pension",
+    "deepam": "Deepam 2.0",
+    "stree": "Stree Shakti",
+}
+AMOUNT_EN = {
+    "annadata": "₹20,000 per year (₹14,000 from the state + ₹6,000 PM-Kisan)",
+    "ntr": "₹4,000 per month; ₹6,000 for disabled persons; ₹10,000 for fully disabled persons",
+    "deepam": "3 free gas cylinders per year",
+    "stree": "Free bus travel for women",
+}
+
 
 def finish(scheme, eligible, count=None):
-    """Mirror app.js finishFlow() exactly."""
+    """Mirror app.js finishFlow() exactly (Telugu)."""
     name = NAME_TE[scheme]
     if eligible:
         if scheme == "talliki":
@@ -71,9 +108,30 @@ def finish(scheme, eligible, count=None):
     return text
 
 
+def finish_en(scheme, eligible, count=None):
+    """Mirror app.js finishFlow() exactly (English)."""
+    name = NAME_EN[scheme]
+    if eligible:
+        if scheme == "talliki":
+            total = count * 15000
+            child_word = "child" if count == 1 else "children"
+            text = f"You are eligible for {name}. For {count} {child_word}, the total amount is ₹{total:,}. "
+        else:
+            text = f"You are eligible for {name}. {AMOUNT_EN[scheme]}. "
+    else:
+        text = f"You are currently not eligible for {name}. Reason: not all eligibility conditions are met. "
+    text += "Documents: " + ", ".join(DOCS_EN[scheme]) + ". " + APPLY_EN[scheme]
+    return text
+
+
 def audio_friendly(text):
     """₹30,000 -> 30,000 రూపాయలు (natural Telugu word order for speech)."""
     return re.sub(r"₹([\d,]+)", r"\1 రూపాయలు", text)
+
+
+def audio_friendly_en(text):
+    """₹30,000 -> 30,000 rupees (so the English voice reads the amount)."""
+    return re.sub(r"₹([\d,]+)", r"\1 rupees", text)
 
 
 PHRASES = [
@@ -108,16 +166,48 @@ for s in ("annadata", "ntr", "deepam"):
     PHRASES.append((f"fin-{s}-no", finish(s, False)))
 PHRASES.append(("fin-stree-yes", finish("stree", True)))
 
+PHRASES_EN = [
+    # questions (askEn + hint), exactly as app.js builds them
+    ("q-talliki-children", "Do your children go to school? (Say yes or no)"),
+    ("q-talliki-count", "How many children go to school? (Say a number — one, two, three…)"),
+    ("q-annadata-farmer", "Are you a farmer? (Say yes or no)"),
+    ("q-annadata-land", "Is the farmland in your name? (Say yes or no)"),
+    ("q-ntr-age", "Are you above 60 years of age? (Say yes or no)"),
+    ("q-deepam-lpg", "Is there an LPG gas connection in your name? (Say yes or no)"),
+    # retries / errors
+    ("retry-count", "Say a number — one, two, three… or say yes / no."),
+    ("retry-yesno", "I did not understand. Say yes or no."),
+    ("retry-mic", "The microphone is not working. Please try again."),
+    # unknown scheme help
+    ("help-unknown", "I do not have information about that scheme. Ask about Talliki Vandanam, Annadata Sukhibhava, NTR Bharosa, Deepam 2.0, Stree Shakti — any of these."),
+    # not-launched warnings
+    ("warn-aadabidda", "The Aadabidda Nidhi scheme has not launched yet. If anyone says they will give you money, it is a fraud — do not believe them."),
+    ("warn-unemployment", "The ₹3,000 monthly unemployment allowance scheme has not launched yet. If anyone says they will give you money, it is a fraud — do not believe them."),
+    # grievance prompts
+    ("grv-ask", "Please tell me your complaint. Press the microphone button and speak, or type it below."),
+    ("grv-empty", "You did not say the complaint. Please say it again or type it."),
+    ("grv-again", "Okay, please say it again. Press the microphone button and tell me your complaint."),
+    ("grv-type-first", "First write the complaint or speak it into the microphone."),
+]
+# finish-flow answers (built like app.js finishFlow, English branch)
+for n in (1, 2, 3, 4, 5):
+    PHRASES_EN.append((f"fin-talliki-{n}", finish_en("talliki", True, n)))
+PHRASES_EN.append(("fin-talliki-no", finish_en("talliki", False)))
+for s in ("annadata", "ntr", "deepam"):
+    PHRASES_EN.append((f"fin-{s}-yes", finish_en(s, True)))
+    PHRASES_EN.append((f"fin-{s}-no", finish_en(s, False)))
+PHRASES_EN.append(("fin-stree-yes", finish_en("stree", True)))
 
-def main():
-    AUDIO.mkdir(parents=True, exist_ok=True)
+
+def generate(phrases, out_dir, model_path, friendly, label):
+    out_dir.mkdir(parents=True, exist_ok=True)
     voice_map = {}
-    for slug, key in PHRASES:
-        wav = AUDIO / f"{slug}.wav"
-        mp3 = AUDIO / f"{slug}.mp3"
-        spoken = audio_friendly(key)
+    for slug, key in phrases:
+        wav = out_dir / f"{slug}.wav"
+        mp3 = out_dir / f"{slug}.mp3"
+        spoken = friendly(key)
         subprocess.run(
-            [PIPER, "--model", MODEL_PATH, "--output-file", str(wav), spoken],
+            [PIPER, "--model", model_path, "--output-file", str(wav), spoken],
             check=True, capture_output=True,
         )
         subprocess.run(
@@ -126,17 +216,59 @@ def main():
             check=True,
         )
         wav.unlink()
-        voice_map[key] = f"audio/{slug}.mp3"
-        print(f"{slug}: {mp3.stat().st_size} bytes")
+        voice_map[key] = f"audio/{'en/' if label == 'en' else ''}{slug}.mp3"
+        print(f"{label}/{slug}: {mp3.stat().st_size} bytes")
+    return voice_map
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Regenerate Scheme Saathi voice files.")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--te-only", action="store_true", help="Regenerate Telugu files only")
+    group.add_argument("--en-only", action="store_true", help="Regenerate English files only")
+    args = parser.parse_args()
+
+    do_te = not args.en_only
+    do_en = not args.te_only
+    if do_te and not Path(MODEL_TE_PATH).exists():
+        print(f"Telugu model not found: {MODEL_TE_PATH}", file=sys.stderr)
+        print("Download it: python -m piper.download_voices te_IN-maya-medium", file=sys.stderr)
+        sys.exit(1)
+    if do_en and not Path(MODEL_EN_PATH).exists():
+        print(f"English model not found: {MODEL_EN_PATH}", file=sys.stderr)
+        print("Download it: python -m piper.download_voices en_US-lessac-medium", file=sys.stderr)
+        sys.exit(1)
+
+    # When regenerating one language only, keep the other language's map
+    # from the existing voice-map.js instead of rebuilding it.
+    existing = {"te": {}, "en": {}}
     out = ROOT / "app" / "voice-map.js"
+    if out.exists():
+        try:
+            raw = out.read_text(encoding="utf-8")
+            start = raw.index("{")
+            existing = json.loads(raw[start:raw.rindex("}") + 1])
+            if "te" not in existing:  # old flat format — treat whole map as Telugu
+                existing = {"te": existing, "en": {}}
+        except (ValueError, json.JSONDecodeError):
+            existing = {"te": {}, "en": {}}
+
+    voice_map_te = existing.get("te", {})
+    voice_map_en = existing.get("en", {})
+    if do_te:
+        voice_map_te = generate(PHRASES, AUDIO, MODEL_TE_PATH, audio_friendly, "te")
+    if do_en:
+        voice_map_en = generate(PHRASES_EN, AUDIO_EN, MODEL_EN_PATH, audio_friendly_en, "en")
+
     out.write_text(
-        "// Pre-recorded Telugu voice (Piper te_IN-maya-medium). Auto-generated by tools/generate-voice.py — do not edit by hand.\n"
+        "// Pre-recorded voice (Piper): Telugu te_IN-maya-medium + English en_US-lessac-medium.\n"
+        "// Auto-generated by tools/generate-voice.py — do not edit by hand.\n"
         + "const VOICE_FILES = "
-        + json.dumps(voice_map, ensure_ascii=False, indent=1)
+        + json.dumps({"te": voice_map_te, "en": voice_map_en}, ensure_ascii=False, indent=1)
         + ";\n",
         encoding="utf-8",
     )
-    print(f"wrote {out} with {len(voice_map)} entries")
+    print(f"wrote {out} with {len(voice_map_te)} Telugu + {len(voice_map_en)} English entries")
 
 
 if __name__ == "__main__":
