@@ -31,16 +31,6 @@
   .lang-row { display: inline-flex; gap: 4px; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 4px; flex-shrink: 0; }
   .lang-btn { border: none; background: transparent; border-radius: 999px; padding: 8px 16px; font-size: 15px; font-weight: 600; color: var(--ink); cursor: pointer; font-family: inherit; }
   .lang-btn.active { background: var(--teal); color: #fff; }
-  .mic-wrap { text-align: center; margin: 32px 0 8px; }
-  #micBtn { width: 160px; height: 160px; border: none; border-radius: 50%; background: var(--teal); color: #fff; cursor: pointer; box-shadow: 0 4px 16px rgba(15,118,110,.30); display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; font-family: inherit; }
-  #micBtn:hover { background: var(--teal-dark); }
-  #micBtn:focus-visible { outline: 3px solid rgba(15,118,110,.55); outline-offset: 4px; }
-  #micBtn svg { display: block; }
-  #micLabelText { font-size: 20px; font-weight: 700; line-height: 1.2; }
-  #micBtn.listening { background: var(--red); animation: listenpulse 1.4s ease-out infinite; }
-  #micBtn.attention { outline: 4px solid var(--amber-bright); outline-offset: 6px; animation: micpulse 1.2s ease-in-out infinite; }
-  @keyframes micpulse { 0%,100% { box-shadow: 0 4px 16px rgba(15,118,110,.30); } 50% { box-shadow: 0 4px 24px rgba(217,119,6,.55); } }
-  @keyframes listenpulse { 0% { box-shadow: 0 0 0 0 rgba(185,28,28,.40); } 70% { box-shadow: 0 0 0 20px rgba(185,28,28,0); } 100% { box-shadow: 0 0 0 0 rgba(185,28,28,0); } }
   #status { margin: 16px 0; min-height: 24px; color: #334155; text-align: center; font-size: 16px; }
   #transcript, #answer { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin: 12px 0; min-height: 52px; white-space: pre-wrap; font-size: 16px; box-shadow: 0 1px 3px rgba(15,23,42,.05); }
   #answer { border-left: 4px solid var(--teal); }
@@ -68,8 +58,6 @@
   #pageFooter { font-size: 14px; margin-top: 32px; border-top: 1px solid var(--line); padding-top: 16px; }
   @media (max-width: 520px) {
     body { padding: 20px 14px 40px; }
-    #micBtn { width: 136px; height: 136px; }
-    #micLabelText { font-size: 18px; }
     .topbar { flex-direction: column; }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -83,7 +71,7 @@
     <span class="logo" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 40 40"><rect width="40" height="40" rx="10" fill="#0f766e"/><path d="M13 15v10M20 11v18M27 15v10" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></svg></span>
     <div>
       <h1 id="pageTitle">Scheme Saathi</h1>
-      <p class="sub" id="pageSub">Just ask in English. Ask about Andhra Pradesh schemes by speaking.</p>
+      <p class="sub" id="pageSub">Type your question about Andhra Pradesh schemes.</p>
     </div>
   </div>
   <div class="lang-row" role="group" aria-label="Language">
@@ -92,19 +80,14 @@
   </div>
 </header>
 
-<div class="mic-wrap">
-  <button id="micBtn"><svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="8" y1="22" x2="16" y2="22"/></svg><span id="micLabelText">Speak</span></button>
-</div>
-<div id="status">Press the microphone button and ask in English. Example: "Am I eligible for Talliki Vandanam?"</div>
+<div id="status">Type your question here. Example: "Am I eligible for Talliki Vandanam?"</div>
 
 <div class="row">
-  <input id="textInput" type="text" placeholder="Or type here. Example: Talliki Vandanam">
+  <input id="textInput" type="text" placeholder="Type here. Example: Talliki Vandanam">
   <button class="small" id="askBtn">Ask</button>
-  <button class="small" id="wisprBtn">Dictate with Wispr Flow</button>
   <button class="small" id="demoBtn">Demo: Talliki Vandanam</button>
   <button class="small" id="demoBtn2">Demo: Annadata Sukhibhava</button>
 </div>
-<p class="muted" id="wisprHint"></p>
 
 <div id="transcript" aria-live="polite"></div>
 <div id="answer" aria-live="polite"></div>
@@ -114,13 +97,10 @@
 
 <div class="section">
 <h2 id="grievanceHeading">File a grievance</h2>
-<p class="muted" id="grievanceIntro">If you have a complaint about a scheme, tell us by speaking. We will read it back to you, and save it after you confirm.</p>
+<p class="muted" id="grievanceIntro">If you have a complaint about a scheme, type it below. We will read it back to you, and save it after you confirm.</p>
 <label for="grievanceScheme" id="grievanceLabel">Which scheme is it about?</label>
 <select id="grievanceScheme"></select>
-<div class="row">
-  <button class="small primary" id="grievanceMicBtn">Tell your complaint</button>
-</div>
-<textarea id="grievanceText" placeholder="Or type your complaint here."></textarea>
+<textarea id="grievanceText" placeholder="Type your complaint here."></textarea>
 <div class="row">
   <button class="small primary" id="grievanceReadBtn">Read it back</button>
 </div>
