@@ -29,6 +29,7 @@ python3 tools/generate-voice.py
 - **Wispr Flow dictation:** Wispr Flow has no public web API a page can call — its official API is closed to new developers — so the app uses it the honest way: Wispr Flow is a system-wide dictation app that types what you speak into the focused text box. Open Wispr Flow, press its dictation hotkey, speak, and the words land in the box; press Ask and the app answers.
 - **Correct answers:** a "no" to a required eligibility question now ends the check at once (earlier the app kept asking, and a later answer could flip "not eligible" into "eligible"). Answering the children question with a number ("two children") now counts as yes + that number.
 - **Input is the text box only:** the built-in mic listening is removed — no mic button, no auto-listen. The app still speaks every answer out loud. You type the question, or dictate it with Wispr Flow into the box.
+- **Language follows your input:** typing or dictating in Telugu script while the app is in English switches the app to Telugu automatically, so the questions and answers come back in Telugu too. English input stays in English. (Wispr Flow itself must be set to the language you speak — see Settings → General → My languages in Wispr Flow; Telugu cannot be auto-detected by Wispr, so select it explicitly when you dictate in Telugu.)
 
 ## ప్రధాన విధానం
 
