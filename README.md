@@ -23,6 +23,13 @@ docker compose up
 python3 tools/generate-voice.py
 ```
 
+## Updates — 30 Nov 2026
+
+- **English is now the default language** (Telugu still available from the toggle; the choice is saved).
+- **Wispr Flow dictation mode:** a "Dictate with Wispr Flow" button focuses the question box. Wispr Flow has no public web API a page can call — its official API is closed to new developers — so the app uses it the honest way: Wispr Flow is a system-wide dictation app that types what you speak into the focused text box. Open Wispr Flow, press its dictation hotkey, speak, and the words land in the box; press Ask and the app answers the same way as with the mic.
+- **Correct answers:** a "no" to a required eligibility question now ends the check at once (earlier the app kept asking, and a later answer could flip "not eligible" into "eligible"). Answering the children question with a number ("two children") now counts as yes + that number.
+- Mic input is first: the app greets and starts listening on open, and the mic button is the primary input; Wispr Flow dictation and typing are the fallbacks.
+
 ## ప్రధాన విధానం
 
 1. వినియోగదారు తెలుగులో మాట్లాడి అడుగుతారు.
