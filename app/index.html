@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="te">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>పథక సాథీ</title>
+<title>Scheme Saathi</title>
 <style>
   :root {
     --teal: #0f766e;
@@ -82,8 +82,8 @@
   <div class="brand">
     <span class="logo" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 40 40"><rect width="40" height="40" rx="10" fill="#0f766e"/><path d="M13 15v10M20 11v18M27 15v10" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></svg></span>
     <div>
-      <h1 id="pageTitle">పథక సాథీ</h1>
-      <p class="sub" id="pageSub">తెలుగులో అడిగితే చాలు. ఆంధ్రప్రదేశ్ పథకాల గురించి మాట్లాడి అడగండి.</p>
+      <h1 id="pageTitle">Scheme Saathi</h1>
+      <p class="sub" id="pageSub">Just ask in English. Ask about Andhra Pradesh schemes by speaking.</p>
     </div>
   </div>
   <div class="lang-row" role="group" aria-label="Language">
@@ -93,45 +93,47 @@
 </header>
 
 <div class="mic-wrap">
-  <button id="micBtn"><svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="8" y1="22" x2="16" y2="22"/></svg><span id="micLabelText">మాట్లాడండి</span></button>
+  <button id="micBtn"><svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="8" y1="22" x2="16" y2="22"/></svg><span id="micLabelText">Speak</span></button>
 </div>
-<div id="status">మైక్రోఫోన్ బటన్‌ను నొక్కి తెలుగులో అడగండి. ఉదాహరణ: "నాకు తల్లికి వందనం వస్తుందా?"</div>
+<div id="status">Press the microphone button and ask in English. Example: "Am I eligible for Talliki Vandanam?"</div>
 
 <div class="row">
-  <input id="textInput" type="text" placeholder="లేదా ఇక్కడ రాయండి. ఉదాహరణ: తల్లికి వందనం">
-  <button class="small" id="askBtn">అడగండి</button>
-  <button class="small" id="demoBtn">ప్రదర్శన: తల్లికి వందనం</button>
-  <button class="small" id="demoBtn2">ప్రదర్శన: అన్నదాత సుఖీభవ</button>
+  <input id="textInput" type="text" placeholder="Or type here. Example: Talliki Vandanam">
+  <button class="small" id="askBtn">Ask</button>
+  <button class="small" id="wisprBtn">Dictate with Wispr Flow</button>
+  <button class="small" id="demoBtn">Demo: Talliki Vandanam</button>
+  <button class="small" id="demoBtn2">Demo: Annadata Sukhibhava</button>
 </div>
+<p class="muted" id="wisprHint"></p>
 
 <div id="transcript" aria-live="polite"></div>
 <div id="answer" aria-live="polite"></div>
 
-<h2 id="schemesHeading">పథకాలు</h2>
+<h2 id="schemesHeading">Schemes</h2>
 <div id="schemeList"></div>
 
 <div class="section">
-<h2 id="grievanceHeading">ఫిర్యాదు నమోదు</h2>
-<p class="muted" id="grievanceIntro">పథకం గురించి ఫిర్యాదు ఉంటే, మాట్లాడి చెప్పండి. మీ ఫిర్యాదును చదివి వినిపిస్తాం; మీరు నిర్ధారించిన తర్వాత భద్రపరుస్తాం.</p>
-<label for="grievanceScheme" id="grievanceLabel">ఏ పథకం గురించి?</label>
+<h2 id="grievanceHeading">File a grievance</h2>
+<p class="muted" id="grievanceIntro">If you have a complaint about a scheme, tell us by speaking. We will read it back to you, and save it after you confirm.</p>
+<label for="grievanceScheme" id="grievanceLabel">Which scheme is it about?</label>
 <select id="grievanceScheme"></select>
 <div class="row">
-  <button class="small primary" id="grievanceMicBtn">ఫిర్యాదు చెప్పండి</button>
+  <button class="small primary" id="grievanceMicBtn">Tell your complaint</button>
 </div>
-<textarea id="grievanceText" placeholder="లేదా ఫిర్యాదును ఇక్కడ రాయండి."></textarea>
+<textarea id="grievanceText" placeholder="Or type your complaint here."></textarea>
 <div class="row">
-  <button class="small primary" id="grievanceReadBtn">వినిపించండి</button>
+  <button class="small primary" id="grievanceReadBtn">Read it back</button>
 </div>
 <div id="grievanceStatus"></div>
 <div class="row" id="grievanceConfirmRow" style="display:none">
-  <button class="small primary" id="grievanceConfirmYes">అవును, భద్రపరచండి</button>
-  <button class="small" id="grievanceConfirmNo">కాదు, మళ్లీ చెప్పండి</button>
+  <button class="small primary" id="grievanceConfirmYes">Yes, save it</button>
+  <button class="small" id="grievanceConfirmNo">No, say it again</button>
 </div>
-<h3 id="grievanceListHeading">నా ఫిర్యాదులు</h3>
+<h3 id="grievanceListHeading">My grievances</h3>
 <div id="grievanceList"></div>
 </div>
 
-<p class="muted" id="pageFooter">పథక సాథీ అనేది ఆంధ్రప్రదేశ్ పథకాల కోసం తెలుగు స్వర సహాయకుడు. మొత్తాలను 2026 నవంబరు నాటి అధికారిక ఆంధ్రప్రదేశ్ ప్రభుత్వ ఆధారాలతో సరిపోల్చాం. ప్రారంభం కాని పథకాల ద్వారా డబ్బులు వస్తాయని చెప్పదు.</p>
+<p class="muted" id="pageFooter">Scheme Saathi is a voice assistant for Andhra Pradesh schemes, in Telugu and English. Amounts verified against official Andhra Pradesh government sources as of November 2026. It never promises money from schemes that have not launched.</p>
 
 <script src="schemes.js"></script>
 <script src="grievance.js"></script>

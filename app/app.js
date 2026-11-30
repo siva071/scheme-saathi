@@ -1,9 +1,11 @@
-// Scheme Saathi — voice-first flow, in Telugu and English.
+// Scheme Saathi — voice-first flow, in English and Telugu.
 // Mic in -> match a scheme -> ask eligibility questions -> speak the answer.
 // Grievance mode: speak a complaint -> read it back -> confirm -> save in localStorage.
-// Language: Telugu (default) or English, picked with the toggle at the top;
+// Language: English (default) or Telugu, picked with the toggle at the top;
 // the choice is saved in localStorage. Voice, recognition language, parsing
 // and all UI text follow the selected language. Facts are identical in both.
+// Input comes from the mic first: the built-in browser mic, or Wispr Flow
+// dictation (Wispr Flow types into the text box — see startWisprMode).
 // No API keys, no backend. Works in Chrome with a mic; text input is the fallback.
 const micBtn = document.getElementById("micBtn");
 const micLabelEl = document.getElementById("micLabelText");
@@ -26,6 +28,8 @@ const grievanceStatusEl = document.getElementById("grievanceStatus");
 const grievanceListEl = document.getElementById("grievanceList");
 const langTeBtn = document.getElementById("langTeBtn");
 const langEnBtn = document.getElementById("langEnBtn");
+const wisprBtn = document.getElementById("wisprBtn");
+const wisprHintEl = document.getElementById("wisprHint");
 const pageTitleEl = document.getElementById("pageTitle");
 const pageSubEl = document.getElementById("pageSub");
 const schemesHeadingEl = document.getElementById("schemesHeading");
@@ -38,14 +42,14 @@ const pageFooterEl = document.getElementById("pageFooter");
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
 // ---- Language ----
-// "te" (default) or "en". Saved in localStorage, restored on the next visit.
+// "en" (default) or "te". Saved in localStorage, restored on the next visit.
 const LANG_KEY = "scheme-saathi-lang-v1";
-let lang = "te";
+let lang = "en";
 try {
   const savedLang = window.localStorage && window.localStorage.getItem(LANG_KEY);
   if (savedLang === "en" || savedLang === "te") lang = savedLang;
 } catch (e) {
-  // Storage unavailable — Telugu default still works.
+  // Storage unavailable — English default still works.
 }
 
 // Every UI string in both languages. Spoken Telugu strings are byte-identical
@@ -95,6 +99,8 @@ const T = {
   grvEmpty: { te: "ఫిర్యాదు చెప్పలేదు. మళ్లీ చెప్పండి లేదా రాయండి.", en: "You did not say the complaint. Please say it again or type it." },
   grvAgain: { te: "సరే, మళ్లీ చెప్పండి. మైక్రోఫోన్ బటన్‌ను నొక్కి ఫిర్యాదు చెప్పండి.", en: "Okay, please say it again. Press the microphone button and tell me your complaint." },
   grvTypeFirst: { te: "ముందుగా ఫిర్యాదు రాయండి లేదా మైక్రోఫోన్‌లో చెప్పండి.", en: "First write the complaint or speak it into the microphone." },
+  wisprBtn: { te: "విస్పర్ ఫ్లోతో చెప్పండి", en: "Dictate with Wispr Flow" },
+  wisprHint: { te: "విస్పర్ ఫ్లో తెరిచి, దాని డిక్టేషన్ హాట్‌కీ నొక్కి మాట్లాడండి — మీ మాటలు ఈ పెట్టెలో వస్తాయి. తర్వాత అడగండి నొక్కండి.", en: "Open Wispr Flow, press its dictation hotkey and speak — your words will appear in this box. Then press Ask." },
 };
 function t(key) {
   return (T[key] && T[key][lang]) || (T[key] && T[key].te) || "";
@@ -342,6 +348,19 @@ function handleAnswer(raw) {
     showAnswer(retry);
     return;
   }
+  // Answering the "children" question with a number ("two children")
+  // counts as yes + that count, instead of a confusing retry.
+  if (q.key === "children") {
+    const n = parseCount(raw);
+    if (n !== null) {
+      answers.children = n > 0;
+      answers.count = n;
+      const countIdx = currentScheme.questions.findIndex((x) => x.key === "count");
+      questionIndex = countIdx >= 0 ? countIdx : questionIndex;
+      advance();
+      return;
+    }
+  }
   const yn = parseYesNo(raw);
   if (yn === null) {
     const retry = t("retryYesNo");
@@ -354,6 +373,15 @@ function handleAnswer(raw) {
 }
 
 function advance() {
+  // A "no" to a required question, or zero children, ends the check now.
+  // Asking the next question after a "no" could flip a "not eligible"
+  // into "eligible" (e.g. children = no, then count = 2).
+  const failed = Object.values(answers).some((v) => v === false || (typeof v === "number" && v <= 0));
+  if (failed) {
+    questionIndex = currentScheme.questions.length;
+    finishFlow();
+    return;
+  }
   questionIndex += 1;
   if (questionIndex < currentScheme.questions.length) {
     askNextQuestion();
@@ -662,7 +690,31 @@ function startListening(manual, autoStart = false) {
 }
 
 function listenOnce() {
+  wisprMode = false;
+  if (wisprHintEl) wisprHintEl.textContent = "";
   startListening(true);
+}
+
+// ---- Wispr Flow dictation mode ----
+// Wispr Flow has no public web API a page can call (its official API is
+// closed to new developers, and the unofficial SDKs need the user's Wispr
+// login password — never put that in a public site). Wispr Flow is a
+// system-wide dictation app: it types what you speak into whichever text
+// box has focus. So this mode focuses the question box and shows the
+// steps: open Wispr Flow, press its dictation hotkey, speak, and the
+// words land in the box. Pressing Ask (or Enter) routes the dictated
+// text through the same answer flow as the mic. Nothing is faked:
+// without Wispr Flow installed, this is just the type-here box.
+let wisprMode = false;
+
+function startWisprMode() {
+  cancelSpeech();
+  cancelRecognition();
+  autoListenEnabled = false;
+  wisprMode = true;
+  if (wisprHintEl) wisprHintEl.textContent = t("wisprHint");
+  setStatus(t("wisprHint"));
+  if (textInput) textInput.focus();
 }
 
 // ---- Auto-start on open ----
@@ -710,6 +762,8 @@ function applyLang() {
   if (grievanceReadBtn) grievanceReadBtn.textContent = t("grievanceReadBtn");
   if (grievanceConfirmYes) grievanceConfirmYes.textContent = t("grievanceConfirmYes");
   if (grievanceConfirmNo) grievanceConfirmNo.textContent = t("grievanceConfirmNo");
+  if (wisprBtn) wisprBtn.textContent = t("wisprBtn");
+  if (wisprHintEl) wisprHintEl.textContent = wisprMode ? t("wisprHint") : "";
   if (langTeBtn) langTeBtn.classList.toggle("active", lang === "te");
   if (langEnBtn) langEnBtn.classList.toggle("active", lang === "en");
   setMicListening(false);
@@ -742,6 +796,7 @@ function setLang(newLang) {
 }
 
 micBtn.addEventListener("click", listenOnce);
+if (wisprBtn) wisprBtn.addEventListener("click", startWisprMode);
 if (langTeBtn) langTeBtn.addEventListener("click", () => setLang("te"));
 if (langEnBtn) langEnBtn.addEventListener("click", () => setLang("en"));
 askBtn.addEventListener("click", () => {
