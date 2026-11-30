@@ -411,6 +411,12 @@ function finishFlow() {
 function handleQuestion(raw) {
   const text = (raw || "").trim();
   if (!text) return;
+  // Match the app language to the language the user actually typed or
+  // dictated: Telugu script while the app is in English switches the app
+  // to Telugu, so the questions and spoken answers come back in Telugu
+  // too. Roman Telugu stays in the current language — it is Latin script,
+  // so it cannot be told apart from English text.
+  if (lang === "en" && /[\u0C00-\u0C7F]/.test(text)) setLang("te");
   transcriptEl.textContent = t("youPrefix") + text;
   const found = findScheme(text);
   if (!found) {
